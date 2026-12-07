@@ -1,0 +1,695 @@
+(() => {
+  'use strict';
+  if (location.host !== 'erp.vwautoplatz.co.kr') { alert('아마란스10(erp.vwautoplatz.co.kr) 화면에서 눌러 주세요.'); return; }
+  const VER = '20261207-133150'; // build.py가 빌드 시각을 넣는다
+  if (window.__a10dash) {
+    if (window.__a10dash.ver === VER) { window.__a10dash.show(); return; }
+    if (window.__a10dash.destroy) window.__a10dash.destroy();
+    else document.querySelectorAll('body > div[style*="2147483000"]').forEach(e => e.remove());
+    delete window.__a10dash;
+  }
+
+  const CFG = { coCd: '3010', divCds: '1000|', pageSize: 1000 };
+  const cookie = (n) => { const m = document.cookie.split(';').map(c => c.trim()).find(c => c.startsWith(n + '=')); return m ? decodeURIComponent(m.slice(n.length + 1)) : ''; };
+  async function sign(token, key, tid, ts, path) {
+    const enc = new TextEncoder();
+    const k = await crypto.subtle.importKey('raw', enc.encode(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const s = await crypto.subtle.sign('HMAC', k, enc.encode(token + tid + ts + path));
+    return btoa(String.fromCharCode(...new Uint8Array(s)));
+  }
+  async function call(path, body, menu) {
+    const token = cookie('BIZCUBE_AT'), key = cookie('BIZCUBE_HK');
+    if (!token || !key) throw new Error('로그인이 필요해요. 아마란스에 다시 로그인해 주세요.');
+    const tid = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+    const ts = String(Math.floor(Date.now() / 1000));
+    const res = await fetch(path, {
+      method: 'POST', credentials: 'include', body: JSON.stringify(body),
+      headers: { 'Content-type': 'application/json', Authorization: 'Bearer ' + token, 'transaction-id': tid, timestamp: ts,
+        'Access-Domain': location.origin, 'wehago-sign': await sign(token, key, tid, ts, path), 'menu-code': menu },
+    });
+    if (res.status === 401 || res.status === 403) throw new Error('로그인이 만료됐어요. 아마란스에 다시 로그인해 주세요.');
+    const j = await res.json();
+    if (j.resultCode !== 0) throw new Error(`조회 실패 (${j.resultCode} ${j.resultMsg}). 더존 업데이트로 요청 형식이 바뀌었을 수 있어요.`);
+    return j.resultData;
+  }
+  const jBody = (from, to, start) => ({
+    divCds: CFG.divCds, docuSt: '1', drcrFg: '0', docuTy: '0', fillDtFrom: from, fillDtTo: to,
+    isuDtFrom: '', isuDtTo: '', modifyDtFrom: '', modifyDtTo: '', isAllTrCd: '0', trCds: '', isuSqFrom: '', isuSqTo: '',
+    fillNbFrom: '', fillNbTo: '', acctAmFrom: 0, acctAmTo: 0, isuDoc: '', rmkDc: '', getFgs: '',
+    startRowIndex: start, currentRowCount: CFG.pageSize, orderValue: 'A', vPCoCd: CFG.coCd, coCd: CFG.coCd,
+  });
+  const R = r => ({ dt: r.fillDt, d: +String(r.fillDt).slice(6, 8), n: String(r.fillNb), l: r.lnSq, dr: r.drcrFg === '3',
+    a: String(r.acctCd || ''), an: r.acctNm || '', m: Number(r.acctAm || 0), t: r.trCd || '', tn: r.trNm || '',
+    r: r.rmkDc || '', p: r.pjtCd || '', pn: r.pjtNm || '', dn: r.deptNm || '', k: r.korNm || '',
+    dc: r.deptCd || '', ec: r.empCd || '', idt: String(r.isuDt || r.fillDt), isq: Number(r.isuSq || 0) });
+  const vurl = v => `${location.origin}/#/A/ACC1010/ACC1010?deptCd=${encodeURIComponent(v.dc)}&divCd=${CFG.divCds.split('|')[0]}&docuSt=&empCd=${encodeURIComponent(v.ec)}&isuDt=${v.idt}&isuSq=${v.isq}&lnSq=${v.l || 1}`;
+  const go = (v, t = '↗') => v && v.isq ? `<a class="go" data-go="${esc(vurl(v))}" title="전표입력 화면을 새 탭으로 열어요">${t}</a>` : '';
+  async function journal(from, to, onp) {
+    const out = [];
+    for (let s = 0; ; s += CFG.pageSize) {
+      const page = await call('/financial/acc2010/00a00002', jBody(from, to, s), 'ACC2010');
+      for (const r of page) if (r.fillDt) out.push(R(r));
+      onp && onp(out.length);
+      if (page.length < CFG.pageSize) break;
+    }
+    return out;
+  }
+  const AR = [['1080000', '외상매출금'], ['1200001', '미수금(일반)'], ['1200002', '미수금(카드-차량대)'], ['1200003', '미수금(카드-정비)']];
+  async function arBalance(dt) {
+    const g = await call('/financial/common/getGisuDataMonthly', { frDt: dt.slice(0, 6) }, 'ACC3020');
+    const accts = AR.map(a => a[0]);
+    const d = await call('/financial/ACC3020/00a00001', {
+      vDivCdStr: CFG.divCds, vGisu: g.gisu, vFdate: `${g.frDt}01`, vSubTy: 1, vAcctCdStr: accts.join('|') + '|',
+      vIsAllTrCd: '0', vTrCdStr: '', vFillDt: dt, acctInfo: accts, vTrFg: '1', vPCoCd: CFG.coCd, coCd: CFG.coCd,
+    }, 'ACC3020');
+    return d.map(x => ({ t: x.trCd, tn: x.attrNm || '', am: AR.map((_, i) => Number(x['acctAm' + (i + 1)] || 0)), tot: Number(x.acctAm0 || 0) }));
+  }
+  async function arByPjt(ac, from, to) {
+    const b = { tabIdx: '0', divCds: CFG.divCds, fillDtFrom: from, fillDtTo: to, chFg: '2', acctCd: ac, prtTy: '1', restTy: '', isAllTrCd01: '' };
+    for (let i = 1; i <= 15; i++) { const k = pad(i), v = i === 1 ? ['A1', '거래처'] : i === 2 ? ['D1', '프로젝트'] : ['', ''];
+      Object.assign(b, { ['ty' + k]: v[0], ['nm' + k]: v[1], ['typeFg' + k]: v[0] ? 'CD' : '', ['cds' + k]: '' }); }
+    const d = await call('/financial/acc4030/getGridList', b, 'ACC4030');
+    return d.map(x => { const p = String(x.ty02CtdCd || '').trim(); return { t: x.ty01CtdCd, tn: x.ty01CtdNm || '', p: p === 'NOCODE' ? '' : p, pn: p === 'NOCODE' ? '' : (x.ty02CtdNm || ''), g: Number(x.gAcctAm || 0), r: Number(x.rAcctAm || 0) }; });
+  }
+  async function arLedger(t, ac, from, to) {
+    const g = await call('/financial/common/getGisuDataMonthly', { frDt: to.slice(0, 6) }, 'ACC3020');
+    const fs = `${g.frDt}01`, f = from < fs ? fs : from;
+    return call('/financial/acc3010/getGridDetailTab2', {
+      vDivCds: CFG.divCds, vGisu: g.gisu, vDtFrom: fs, vPrtFg: '2', vAcctCds: ac + '|', isAllTrCd: '0', vTrCds: t + '|', vTDrcrFg: '1',
+      vFillDtFrom: f, vFillDtTo: to, vTrgrpCds: '', vZeroView: '0', vRmkDcFg: '0', tab: '2', nocodeOpt: '3', isFirstMonth: '1', vPCoCd: CFG.coCd, coCd: CFG.coCd,
+    }, 'ACC3010');
+  }
+  async function serverTotals(from, to) {
+    const t = await call('/financial/acc2010/00a00004', jBody(from, to, 0), 'ACC2010');
+    const g = fg => (t.find(x => x.drcrFg === fg) || {}).acctAm || 0;
+    return { dr: g('3'), cr: g('4') };
+  }
+
+  const pad = n => String(n).padStart(2, '0');
+  const mon = (y, m) => { while (m < 1) { m += 12; y--; } while (m > 12) { m -= 12; y++; } return { y, m, key: `${y}${pad(m)}`, days: new Date(y, m, 0).getDate(), label: `${y}년 ${m}월` }; };
+  let now, TODAY;
+  const tick = () => { now = new Date(); TODAY = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`; };
+  tick();
+  const cls = a => a[0] === '4' ? ((a[1] === '0' || a[1] === '1') ? 'rev' : 'cogs') : a[0] === '8' ? 'sga' : a[0] === '9' ? 'non' : null;
+  const FIXED = ['814', '815', '816', '817', '819', '821', '828', '8310001', '8310003', '832', '850', '851', '853'];
+  const isFixed = a => FIXED.some(p => a.startsWith(p));
+  const NOT_FIXED = /택배|우편|우체국|우정사업본부|등기|소포|대한통운|로젠|한진|경동|주유|유류|오일뱅크|칼텍스|S-?OIL|에쓰오일|퀵|퀶|quick/i;
+  const needPjt = a => a[0] === '4' || a[0] === '8' || a === '2590001';
+
+  function aggregate(rows) {
+    const acct = {}, acctP = {}, pjt = {}, fixed = {};
+    const z = () => new Array(32).fill(0);
+    for (const x of rows) {
+      const A = acct[x.a] || (acct[x.a] = { an: x.an, dr: z(), cr: z() });
+      (x.dr ? A.dr : A.cr)[x.d] += x.m;
+      const AP = acctP[x.p] || (acctP[x.p] = {});
+      const B = AP[x.a] || (AP[x.a] = { an: x.an, dr: z(), cr: z() });
+      (x.dr ? B.dr : B.cr)[x.d] += x.m;
+      const c = cls(x.a);
+      if (c) {
+        const P = pjt[x.p] || (pjt[x.p] = { pn: x.pn, rev: z(), cogs: z(), sga: z(), non: z() });
+        const sgn = (c === 'rev' || c === 'non') ? (x.dr ? -1 : 1) : (x.dr ? 1 : -1);
+        P[c][x.d] += sgn * x.m;
+      }
+      if (x.dr && x.t && isFixed(x.a)) {
+        const k = `${x.p}|${x.a}|${x.t}`;
+        const F = fixed[k] || (fixed[k] = { a: x.a, an: x.an, t: x.t, tn: x.tn, p: x.p, pn: x.pn, cnt: 0, amt: 0, days: [], r: '' });
+        F.cnt++; F.amt += x.m; F.days.push(x.d); F.r = x.r;
+        F.v = { dc: x.dc, ec: x.ec, idt: x.idt, isq: x.isq, l: x.l }; // 마지막 전표(바로가기용)
+      }
+    }
+    return { v: AGG_V, acct, acctP, pjt, fixed };
+  }
+  const AGG_V = 3; // 요약 구조가 바뀌면 올린다(예전 캐시는 다시 받음)
+
+  const idb = (() => {
+    let dbp;
+    const open = () => dbp || (dbp = new Promise((res, rej) => {
+      const q = indexedDB.open('a10dash', 1);
+      q.onupgradeneeded = () => q.result.createObjectStore('agg');
+      q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error);
+    }));
+    const tx = async (mode, fn) => { const db = await open(); return new Promise((res, rej) => { const t = db.transaction('agg', mode); const r = fn(t.objectStore('agg')); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); }); };
+    return { get: k => tx('readonly', s => s.get(k)), set: (k, v) => tx('readwrite', s => s.put(v, k)), clear: () => tx('readwrite', s => s.clear()) };
+  })();
+  const cacheOk = (M, c) => {
+    if (!c || c.v !== AGG_V) return false;
+    if (c.fetched === TODAY) return true;
+    const settle = new Date(M.y, M.m - 1, M.days + 10);
+    const f = new Date(+c.fetched.slice(0, 4), +c.fetched.slice(4, 6) - 1, +c.fetched.slice(6, 8));
+    return f > settle;
+  };
+
+  const LS = 'a10dash.v1';
+  const store = (() => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { return {}; } })();
+  store.ok = store.ok || {};
+  const save = () => localStorage.setItem(LS, JSON.stringify(store));
+  const st = { off: now.getDate() <= 10 ? -1 : 0, tab: store.tab || 'fixed', loading: false, cmpAll: false, q: '', pf: store.pf || '', arAc: store.arAc != null ? store.arAc : -1 };
+  const inS = p => {
+    if (!st.pf) return true;
+    if (st.pf.startsWith('p:')) return p === st.pf.slice(2);
+    return grpOf(p, data && data.pname ? data.pname[p] : '') === st.pf.slice(2);
+  };
+
+  const host = document.createElement('div');
+  host.style.cssText = 'position:fixed;inset:0;z-index:2147483000;';
+  const root = host.attachShadow({ mode: 'open' });
+  document.body.appendChild(host);
+  const P = '#7c6cf6';
+  root.innerHTML = `<style>
+  *{box-sizing:border-box;font-family:Pretendard,'Malgun Gothic','맑은 고딕',sans-serif}
+  .bg{position:absolute;inset:0;background:rgba(40,36,70,.35)}
+  .box{position:absolute;inset:18px 24px;background:#f7f6fd;border-radius:18px;box-shadow:0 20px 60px rgba(40,30,90,.25);display:flex;flex-direction:column;overflow:hidden;color:#2b2a3a;font-size:13px}
+  header{display:flex;align-items:center;gap:12px;padding:16px 22px 10px}
+  h1{font-size:19px;margin:0;font-weight:700} h1 b{color:${P}}
+  .sub{color:#77748f;font-size:12px}
+  .sp{flex:1}
+  select,button,input{font:inherit;font-size:12.5px}
+  select,input{border:1px solid #dcd8f3;border-radius:10px;padding:6px 10px;background:#fff}
+  select.on{border-color:${P};background:#ece9fd;color:#4b3fc4;font-weight:600}
+  button{border:0;border-radius:10px;padding:7px 12px;background:#ece9fd;color:#4b3fc4;cursor:pointer}
+  button:hover{background:#e0dbfc} button.pri{background:${P};color:#fff} button.x{background:transparent;font-size:18px;color:#77748f}
+  button:disabled{opacity:.45;cursor:default}
+  .cards{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;padding:6px 22px 12px}
+  .card{background:#fff;border-radius:14px;padding:12px 16px;cursor:pointer;border:2px solid transparent}
+  .card.on{border-color:${P}} .card .t{color:#77748f;font-size:12px} .card .v{font-size:24px;font-weight:700;margin-top:4px} .card .s{color:#9a97b0;font-size:11.5px;margin-top:2px}
+  .card .v.warn{color:#e0567a} .card .v.ok{color:#2a9d78}
+  .main{flex:1;overflow:auto;padding:0 22px 22px}
+  .bar{display:flex;gap:8px;align-items:center;margin:4px 0 10px;flex-wrap:wrap}
+  .chip{border-radius:999px !important;padding:6px 14px !important}.chip.on{background:#7c6cf6 !important;color:#fff !important;border-color:#7c6cf6 !important}.chip.on .mini{color:#e4e0ff}
+  .note{background:#fff8e6;color:#8a6a10;border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:12px}
+  table{width:100%;border-collapse:separate;border-spacing:0;background:#fff;border-radius:12px;overflow:hidden}
+  th{position:sticky;top:0;background:#f0eefc;color:#5d5a78;font-weight:600;text-align:left;padding:8px 10px;font-size:12px;white-space:nowrap;z-index:1}
+  td{padding:7px 10px;border-top:1px solid #f1eff8;vertical-align:top}
+  td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  tr.click{cursor:pointer} tr.click:hover td{background:#faf9ff}
+  tr.tot td{font-weight:700;background:#f7f6fd}
+  .tag{display:inline-block;border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:600;white-space:nowrap}
+  .red{background:#fde8ee;color:#c23a5e}.amb{background:#fff1d6;color:#a06a00}.grn{background:#e3f6ee;color:#1f7d5d}.gry{background:#efeef4;color:#77748f}.pur{background:#ece9fd;color:#4b3fc4}
+  .neg{color:#c23a5e}.pos{color:#1f7d5d}.dim{color:#9a97b0}
+  .grp td{background:#fbfaff;color:#5d5a78;font-weight:600;font-size:12px}
+  .load{padding:60px;text-align:center;color:#5d5a78;font-size:14px;line-height:1.9}
+  .pb{width:360px;height:8px;background:#e7e4fa;border-radius:9px;margin:10px auto;overflow:hidden}.pb i{display:block;height:100%;background:${P};transition:width .3s}
+  .err{background:#fde8ee;color:#a12a4b;border-radius:12px;padding:14px 18px;margin:20px 22px}
+  .drawer{position:absolute;top:0;right:0;bottom:0;width:min(1000px,92%);background:#fff;box-shadow:-10px 0 40px rgba(40,30,90,.18);display:flex;flex-direction:column;z-index:5}
+  .drawer header{border-bottom:1px solid #f1eff8} .drawer .main{padding-top:12px}
+  .lg{display:flex;gap:14px;font-size:12px;color:#5d5a78;margin:4px 0 6px}.lg i{display:inline-block;width:18px;height:0;border-top:3px solid ${P};vertical-align:middle;margin-right:5px}.lg i.p{border-top:3px dashed #a9a6bd}
+  .mini{font-size:11.5px;color:#9a97b0}
+  .ok{opacity:.45}
+  a.go{color:${P};font-weight:600;font-size:12px;cursor:pointer;text-decoration:none;background:#f3f1fe;border-radius:7px;padding:1px 7px}
+  a.go:hover{background:#e0dbfc}
+  </style>
+  <div class="bg"></div><div class="box" id="box"></div>`;
+  const box = root.getElementById('box');
+  root.addEventListener('click', e => {
+    const g = e.composedPath().find(n => n.dataset && n.dataset.go);
+    if (g) { e.stopPropagation(); e.preventDefault(); window.open(g.dataset.go, '_blank'); }
+  }, true);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const won = n => Math.round(n).toLocaleString('ko-KR');
+  const sgn = n => n > 0 ? `<span class="pos">+${won(n)}</span>` : n < 0 ? `<span class="neg">${won(n)}</span>` : '<span class="dim">0</span>';
+  const col = n => n > 0 ? `<span class="pos">${won(n)}</span>` : n < 0 ? `<span class="neg">${won(n)}</span>` : '<span class="dim">0</span>';
+  const pct = (a, b) => b ? ((a - b) / Math.abs(b) * 100) : (a ? Infinity : 0);
+  const pctTxt = v => !isFinite(v) ? '<span class="tag pur">신규</span>' : `${v > 0 ? '+' : ''}${v.toFixed(0)}%`;
+  const sumTo = (arr, D) => { let s = 0; for (let i = 1; i <= Math.min(D, 31); i++) s += arr[i]; return s; };
+
+  function hide() { host.style.display = 'none'; }
+  function show() { host.style.display = ''; }
+  root.querySelector('.bg').onclick = hide;
+  const onKey = e => { if (e.key === 'Escape' && host.style.display !== 'none') { if (root.querySelector('.drawer')) closeDrawer(); else hide(); } };
+  document.addEventListener('keydown', onKey);
+  const slot = () => { const d = new Date(); d.setHours(d.getHours() >= 12 ? 12 : 0, 0, 0, 0); return d; };
+  const timer = setInterval(() => { if (data && !st.loading && data.at < slot()) load(false, true); }, 60000);
+  window.__a10dash = { show, ver: VER, destroy: () => { clearInterval(timer); document.removeEventListener('keydown', onKey); host.remove(); } };
+
+  let data = null;
+  const LAST_V = 1;
+  const keepLast = d => idb.set('last', { v: LAST_V, off: st.off, T: d.T, isCur: d.isCur, D: d.D, H: d.H, rows: d.rows, aggH: d.aggH, from: d.from, to: d.to, verify: d.verify, at: d.at, ar: d.ar }).catch(() => {});
+  function setData(raw) {
+    data = { ...raw, agg: aggregate(raw.rows) };
+    analyze(); analyzePl(); analyzeAr();
+  }
+  function paint() {
+    if (root.querySelector('.drawer')) { st.pend = true; return; }
+    st.keep = true; render();
+  }
+  async function load(force, bg) {
+    tick();
+    bg = bg && !!data;
+    st.loading = true; st.bgErr = '';
+    if (bg) paint();
+    const T = mon(now.getFullYear(), now.getMonth() + 1 + st.off);
+    const isCur = st.off === 0;
+    const D = isCur ? now.getDate() : T.days;
+    const H = [1, 2, 3].map(i => mon(T.y, T.m - i));
+    const steps = [];
+    const prog = (msg, frac) => {
+      if (bg) return; // 뒤에서 갱신할 때는 지금 화면을 그대로 둠
+      box.innerHTML = `${head(T)}<div class="load">${esc(msg)}<div class="pb"><i style="width:${Math.round(frac * 100)}%"></i></div><div class="mini">${steps.map(esc).join('<br>')}</div></div>`;
+      bindHead();
+    };
+    try {
+      if (force) await idb.clear();
+      const from = `${T.key}01`, to = isCur ? TODAY : `${T.key}${pad(T.days)}`;
+      prog(`${T.label} 전표 받는 중…`, 0.05);
+      const rows = await journal(from, to, n => prog(`${T.label} 전표 받는 중… ${won(n)}줄`, 0.05 + Math.min(0.5, n / 60000)));
+      const sv = await serverTotals(from, to);
+      prog('미수금 잔액 받는 중…', 0.52);
+      let ar;
+      const pEnd = `${H[0].key}${pad(H[0].days)}`;
+      try { const [cur, prev, ...bp] = await Promise.all([arBalance(to), arBalance(pEnd), ...AR.map(a => arByPjt(a[0], from, to)), ...AR.map(a => arByPjt(a[0], `${H[0].key}01`, pEnd))]);
+        ar = { cur, prev, byP: bp.slice(0, AR.length), byPp: bp.slice(AR.length), asOf: to, pEnd }; }
+      catch (e) { ar = { err: String(e.message || e) }; }
+      const dr = rows.filter(x => x.dr).reduce((s, x) => s + x.m, 0), cr = rows.filter(x => !x.dr).reduce((s, x) => s + x.m, 0);
+      steps.push(`${T.label} ${won(rows.length)}줄 받음`);
+      const aggH = [];
+      for (let i = 0; i < H.length; i++) {
+        const M = H[i];
+        let c = await idb.get(M.key);
+        if (!cacheOk(M, c)) {
+          prog(`${M.label} 요약 만드는 중…`, 0.55 + i * 0.15);
+          const mr = await journal(`${M.key}01`, `${M.key}${pad(M.days)}`, n => prog(`${M.label} 요약 만드는 중… ${won(n)}줄`, 0.55 + i * 0.15));
+          c = { fetched: TODAY, rows: mr.length, ...aggregate(mr) };
+          await idb.set(M.key, c);
+          steps.push(`${M.label} ${won(mr.length)}줄 받아 요약`);
+        } else steps.push(`${M.label} 저장된 요약 사용 (${c.fetched.slice(4, 6)}/${c.fetched.slice(6)} 받음)`);
+        aggH.push(c);
+      }
+      setData({ T, isCur, D, H, rows, aggH, from, to, verify: { dr, cr, sdr: sv.dr, scr: sv.cr, ok: dr === sv.dr && cr === sv.cr }, at: new Date(), ar });
+      keepLast(data);
+      st.loading = false;
+      if (bg) paint(); else render();
+    } catch (e) {
+      st.loading = false;
+      if (bg) { st.bgErr = String(e.message || e); paint(); }
+      else { box.innerHTML = `${head(T)}<div class="err">${esc(e.message || e)}</div>`; bindHead(); }
+    } finally { st.loading = false; }
+  }
+  async function start() {
+    let last = null;
+    try { last = await idb.get('last'); } catch (e) { }
+    const T = mon(now.getFullYear(), now.getMonth() + 1 + st.off);
+    if (last && last.v === LAST_V && last.T && last.T.key === T.key && last.rows) {
+      try { setData(last); render(); return load(false, true); } catch (e) { data = null; }
+    }
+    load();
+  }
+
+  function analyze() {
+    const { rows, agg, aggH, isCur, D, T } = data;
+    const hist = {};
+    aggH.forEach((h, i) => { for (const [k, f] of Object.entries(h.fixed)) { (hist[k] || (hist[k] = []))[i] = f; } });
+    const fixed = [];
+    for (const [k, arr] of Object.entries(hist)) {
+      if (!(arr[0] && arr[1] && arr[2])) continue;
+      if (arr.some(f => f.cnt > 3 || f.amt <= 0)) continue;
+      if (arr.some(f => f && NOT_FIXED.test(`${f.tn} ${f.r}`))) continue; // 택배·우편·유류대는 고정비 아님
+      const amts = arr.slice(0, 3).map(f => f.amt);
+      if (Math.min(...amts) < Math.max(...amts) * 0.25) continue; // 달마다 금액이 들쭉날쭉하면 고정비로 보지 않음
+      const days = arr.flatMap(f => f.days).sort((a, b) => a - b);
+      const exp = days[Math.floor(days.length / 2)];
+      const cur = agg.fixed[k];
+      const last = arr[0];
+      let state, rank;
+      if (cur) {
+        const diff = cur.amt - last.amt;
+        const big = last.amt && Math.abs(diff) / last.amt > 0.3;
+        state = big ? 'chg' : 'done'; rank = big ? 2 : 4;
+        fixed.push({ k, last, arr, exp, cur, diff, state, rank });
+      } else {
+        const soon = isCur && D <= Math.min(exp, T.days) + 3;
+        state = soon ? 'soon' : 'miss'; rank = soon ? 3 : 1;
+        fixed.push({ k, last, arr, exp, cur: null, diff: -last.amt, state, rank });
+      }
+    }
+    fixed.sort((a, b) => a.rank - b.rank || (a.last.p || 'z').localeCompare(b.last.p || 'z') || b.last.amt - a.last.amt);
+    data.fixed = fixed;
+
+    const V = new Map();
+    for (const x of rows) { const k = `${x.dt}|${x.n}`; (V.get(k) || V.set(k, []).get(k)).push(x); }
+    const iss = [];
+    for (const [k, ls] of V) {
+      const dr = ls.filter(x => x.dr).reduce((s, x) => s + x.m, 0), cr = ls.filter(x => !x.dr).reduce((s, x) => s + x.m, 0);
+      if (Math.round(dr - cr) !== 0) iss.push({ id: 'bal|' + k, kind: '차대 불일치', lv: 'red', ls, note: `차변 ${won(dr)} / 대변 ${won(cr)}` });
+    }
+    const sig = new Map();
+    for (const [k, ls] of V) {
+      const s = ls[0].dt + '#' + ls.map(x => `${x.dr ? 'D' : 'C'}${x.a}:${x.m}:${x.t}:${x.r}`).sort().join('|');
+      (sig.get(s) || sig.set(s, []).get(s)).push(ls);
+    }
+    for (const g of sig.values()) {
+      if (g.length < 2 || g[0].every(x => !x.m)) continue;
+      const cnt = /총\s*\d+\s*대|\d+\s*대분|\d+\s*건/.test(g[0].map(x => x.r).join(' '));
+      iss.push({ id: 'dup|' + g.map(ls => ls[0].dt + ls[0].n).join(','), kind: `똑같은 전표 ${g.length}장`, lv: cnt ? 'gry' : 'amb', ls: g.flat(), group: g,
+        note: cnt ? "적요에 대수·건수가 있어서 정상일 수 있어요" : '카드 승인 건수와 맞는지 확인해 보세요' });
+    }
+    const noPjt = new Map();
+    for (const x of rows) if (!x.p && needPjt(x.a)) { const k = `${x.dt}|${x.n}`; (noPjt.get(k) || noPjt.set(k, []).get(k)).push(x); }
+    for (const [k, ls] of noPjt) iss.push({ id: 'pjt|' + k, kind: '프로젝트 빠짐', lv: 'gry', ls, note: [...new Set(ls.map(x => x.an))].join(', ') });
+    for (const x of rows) if (!x.r.trim()) iss.push({ id: `rmk|${x.dt}|${x.n}|${x.l}`, kind: '적요 없음', lv: 'gry', ls: [x], note: x.an });
+    const ord = { red: 0, amb: 1, gry: 2 };
+    iss.sort((a, b) => ord[a.lv] - ord[b.lv] || a.kind.localeCompare(b.kind) || a.ls[0].dt.localeCompare(b.ls[0].dt));
+    data.issues = iss;
+
+    const P = aggH[0], pD = isCur ? Math.min(D, data.H[0].days) : data.H[0].days;
+    data.pD = pD; data.cmpCache = {};
+    data.pname = {};
+    for (const o of [agg, ...aggH]) for (const [p, x] of Object.entries(o.pjt)) if (!(p in data.pname)) data.pname[p] = x.pn || '(프로젝트 없음)';
+    for (const x of rows) if (!(x.p in data.pname)) data.pname[x.p] = x.pn || '(프로젝트 없음)';
+  }
+  function mergeAcct(o) {
+    if (!st.pf) return o.acct;
+    const out = {};
+    for (const [p, m] of Object.entries(o.acctP)) {
+      if (!inS(p)) continue;
+      for (const [a, x] of Object.entries(m)) {
+        const y = out[a] || (out[a] = { an: x.an, dr: new Array(32).fill(0), cr: new Array(32).fill(0) });
+        for (let i = 0; i < 32; i++) { y.dr[i] += x.dr[i]; y.cr[i] += x.cr[i]; }
+      }
+    }
+    return out;
+  }
+  function cmpFor() {
+    const d = data;
+    if (d.cmpCache[st.pf]) return d.cmpCache[st.pf];
+    const D = d.D, pD = d.pD, CA = mergeAcct(d.agg), PA = mergeAcct(d.aggH[0]);
+    const keys = new Set([...Object.keys(CA), ...Object.keys(PA)]);
+    const cmp = [];
+    for (const a of keys) {
+      const c = CA[a], p = PA[a];
+      const nat = a => { const k = cls(a); if (k === 'rev') return -1; if (k === 'cogs' || k === 'sga') return 1; return 0; };
+      let s = nat(a);
+      if (s === 0) { // 영업외·재무상태 계정: 금액이 큰 쪽을 기준으로
+        const tdr = (c ? sumTo(c.dr, 31) : 0) + (p ? sumTo(p.dr, 31) : 0), tcr = (c ? sumTo(c.cr, 31) : 0) + (p ? sumTo(p.cr, 31) : 0);
+        s = tdr >= tcr ? 1 : -1;
+      }
+      const v = (x, d) => x ? s * (sumTo(x.dr, d) - sumTo(x.cr, d)) : 0;
+      const cv = v(c, D), pv = v(p, pD), pf = v(p, 31);
+      if (!cv && !pv && !pf) continue;
+      cmp.push({ a, an: (c || p).an, cv, pv, pf, diff: cv - pv, pl: !!cls(a), side: s > 0 ? '차변' : '대변' });
+    }
+    cmp.sort((x, y) => Math.abs(y.diff) - Math.abs(x.diff));
+    return (d.cmpCache[st.pf] = cmp);
+  }
+  function analyzePl() {
+    const { agg, aggH, D, pD } = data, P = aggH[0];
+    const pl = [];
+    const pk = new Set([...Object.keys(agg.pjt), ...Object.keys(P.pjt)]);
+    for (const p of pk) {
+      const c = agg.pjt[p], q = P.pjt[p];
+      const f = (o, d) => { if (!o) return { rev: 0, cogs: 0, sga: 0, non: 0 }; return { rev: sumTo(o.rev, d), cogs: sumTo(o.cogs, d), sga: sumTo(o.sga, d), non: sumTo(o.non, d) }; };
+      const x = f(c, D), y = f(q, pD);
+      const op = x.rev - x.cogs - x.sga, ord = op + x.non, pord = y.rev - y.cogs - y.sga + y.non;
+      if (!x.rev && !x.cogs && !x.sga && !x.non && !pord) continue;
+      pl.push({ p, pn: (c || q).pn || '(프로젝트 없음)', ...x, gp: x.rev - x.cogs, op, ord, pord, grp: grpOf(p, (c || q).pn) });
+    }
+    const go = { '영업': 0, '정비': 1, '중고차': 2, '본사·기타': 3 };
+    pl.sort((a, b) => go[a.grp] - go[b.grp] || (a.p || 'zz').localeCompare(b.p || 'zz'));
+    data.pl = pl;
+  }
+  function analyzeAr() {
+    const A = data.ar; data.arRows = []; data.arChk = null;
+    if (!A || A.err) return;
+    const m = new Map(), z = () => AR.map(() => 0);
+    const put = (ls, i, f) => ls.forEach(x => {
+      if (!x.r) return;
+      const k = `${x.t}|${x.p}`;
+      const o = m.get(k) || (m.set(k, { k, t: x.t, tn: x.tn, p: x.p, pn: x.p ? (x.pn || data.pname[x.p] || x.p) : '(프로젝트 없음)', am: z(), pam: z() }), m.get(k));
+      o[f][i] += x.r;
+      if (x.p && !(x.p in data.pname)) data.pname[x.p] = o.pn;
+    });
+    A.byP.forEach((ls, i) => put(ls, i, 'am'));
+    A.byPp.forEach((ls, i) => put(ls, i, 'pam'));
+    const rows = [...m.values()];
+    rows.forEach(o => { o.tot = o.am.reduce((s, v) => s + v, 0); o.ptot = o.pam.reduce((s, v) => s + v, 0); o.diff = o.tot - o.ptot; });
+    const byT = {};
+    rows.forEach(o => { const b = byT[o.t] || (byT[o.t] = { am: z(), pam: z() }); o.am.forEach((v, i) => { b.am[i] += v; b.pam[i] += o.pam[i]; }); });
+    const ref = (ls, key) => { const r = {}; ls.forEach(x => { r[x.t] = x.am; }); return r; };
+    const rc = ref(A.cur), rp = ref(A.prev), bad = [];
+    for (const t of new Set([...Object.keys(byT), ...Object.keys(rc), ...Object.keys(rp)])) {
+      const b = byT[t] || { am: z(), pam: z() }, c = rc[t] || z(), p = rp[t] || z();
+      AR.forEach((a, i) => { if (b.am[i] !== c[i] || b.pam[i] !== p[i]) bad.push(`${t} ${a[1]} 기준일 ${b.am[i]}/${c[i]} 전월말 ${b.pam[i]}/${p[i]}`); });
+    }
+    data.arChk = bad;
+    const tAbs = t => Math.abs(byT[t].am.reduce((s, v) => s + v, 0));
+    rows.sort((a, b) => tAbs(b.t) - tAbs(a.t) || a.t.localeCompare(b.t) || Math.abs(b.tot) - Math.abs(a.tot) || Math.abs(b.ptot) - Math.abs(a.ptot));
+    data.arRows = rows;
+  }
+  const grpOf = (p, pn) => /영업/.test(pn || '') ? '영업' : /정비/.test(pn || '') ? '정비' : /중고/.test(pn || '') ? '중고차' : '본사·기타';
+
+  function head(T) {
+    const opts = [0, -1, -2].map(o => { const M = mon(now.getFullYear(), now.getMonth() + 1 + o); return `<option value="${o}" ${o === st.off ? 'selected' : ''}>${M.label}${o === 0 ? ' (이번 달)' : ''}</option>`; }).join('');
+    const sub = data && data.T.key === T.key
+      ? `${data.isCur ? `1~${data.D}일` : '한 달 전체'} · ${won(data.rows.length)}줄 · ${atTxt(data.at)} 조회 · ${data.verify.ok ? '<span class="tag grn">서버 합계와 일치</span>' : '<span class="tag red">서버 합계와 다름</span>'}${st.loading ? ' <span class="tag pur">최신으로 바꾸는 중…</span>' : ''}${st.bgErr ? ` <span class="tag red" title="${esc(st.bgErr)}">자동 갱신 실패 — 로그인 확인 후 새로고침</span>` : ''} <span class="mini">· 0시·12시 자동 갱신</span>`
+      : '불러오는 중';
+    let pfSel = '';
+    if (data && data.T.key === T.key) {
+      const ps = Object.entries(data.pname).map(([p, pn]) => ({ p, pn, g: grpOf(p, pn) }));
+      const G = ['영업', '정비', '중고차', '본사·기타'].filter(g => ps.some(x => x.g === g));
+      const o = (v, t) => `<option value="${esc(v)}" ${st.pf === v ? 'selected' : ''}>${esc(t)}</option>`;
+      pfSel = `<select id="pf" class="${st.pf ? 'on' : ''}">${o('', '전체 프로젝트')}${G.map(g => `<optgroup label="${g}">${o('g:' + g, `${g} 전체`)}${ps.filter(x => x.g === g).sort((a, b) => (a.p || 'zz').localeCompare(b.p || 'zz')).map(x => o('p:' + x.p, `${x.pn}${x.p ? ' ' + x.p : ''}`)).join('')}</optgroup>`).join('')}</select>`;
+    }
+    return `<header><h1><b>아마란스</b> 현황판</h1><select id="mon">${opts}</select>${pfSel}<span class="sub">${sub}</span><span class="sp"></span>
+      <button id="re" ${st.loading ? 'disabled' : ''}>새로고침</button><button id="reall" title="저장된 지난 달 요약까지 다시 받아요" ${st.loading ? 'disabled' : ''}>전체 다시 받기</button><button class="x" id="cl" title="닫기 (Esc)">✕</button></header>`;
+  }
+  const atTxt = d => { const t = d.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }); return d.toDateString() === new Date().toDateString() ? t : `${d.getMonth() + 1}/${d.getDate()} ${t}`; };
+  function bindHead() {
+    const $ = id => root.getElementById(id);
+    $('cl').onclick = hide;
+    $('mon').onchange = e => { st.off = +e.target.value; data = null; load(); };
+    if ($('pf')) $('pf').onchange = e => { st.pf = e.target.value; store.pf = st.pf; save(); render(); };
+    $('re').onclick = () => !st.loading && load();
+    $('reall').onclick = () => !st.loading && load(true);
+  }
+  function cards() {
+    const d = data;
+    const fx = d.fixed.filter(f => inS(f.last.p)), is = d.issues.filter(issIn), pl = d.pl.filter(x => inS(x.p));
+    const miss = fx.filter(f => f.state === 'miss').length, chg = fx.filter(f => f.state === 'chg').length, soon = fx.filter(f => f.state === 'soon').length;
+    const openIss = is.filter(i => !store.ok[i.id] && i.lv !== 'gry').length;
+    const minor = is.filter(i => !store.ok[i.id] && i.lv === 'gry').length;
+    const big = cmpFor().filter(c => c.pl && Math.abs(c.diff) >= 5e6 && Math.abs(pct(c.cv, c.pv)) >= 30).length;
+    const ord = pl.reduce((s, x) => s + x.ord, 0), pord = pl.reduce((s, x) => s + x.pord, 0);
+    const ar = (d.arRows || []).filter(arIn), arT = ar.reduce((s, x) => s + arC(x), 0), arPv = ar.reduce((s, x) => s + arP(x), 0);
+    const C = (id, t, v, cl, s) => `<div class="card ${st.tab === id ? 'on' : ''}" data-tab="${id}"><div class="t">${t}</div><div class="v ${cl}">${v}</div><div class="s">${s}</div></div>`;
+    return `<div class="cards">
+      ${C('fixed', '빠진 월 고정비', miss, miss ? 'warn' : 'ok', `금액 변동 ${chg} · 아직 예정 ${soon}`)}
+      ${C('iss', '확인할 이상 전표', openIss, openIss ? 'warn' : 'ok', `참고 ${minor}건 (프로젝트 빠짐·적요 없음 등)`)}
+      ${C('cmp', '전월보다 크게 변한 계정', big, big ? 'warn' : '', `손익 계정, 500만원·30% 이상 · ${d.isCur ? `1~${d.D}일` : '한 달 전체'} 비교`)}
+      ${C('pl', `경상이익 (${st.pf ? esc(pfName()) : '지점 합계'})`, won(ord), ord < 0 ? 'warn' : ord > 0 ? 'ok' : '', `${d.isCur ? '전월 같은 기간' : `${d.H[0].m}월 전체`} ${won(pord)}`)}
+      ${d.ar && d.ar.err ? C('ar', '미수금 잔액', '—', 'warn', '조회 실패 — 눌러서 확인') : C('ar', arLbl(), won(arT), '', `전월말 대비 ${sgn(arT - arPv)}`)}
+    </div>`;
+  }
+  function render() {
+    if (!data) return;
+    let body = '';
+    if (st.tab === 'fixed') body = vFixed(); else if (st.tab === 'iss') body = vIss(); else if (st.tab === 'cmp') body = vCmp(); else if (st.tab === 'ar') body = vAr(); else body = vPl();
+    const keepScroll = root.querySelector('.box > .main') ? root.querySelector('.box > .main').scrollTop : 0;
+    box.innerHTML = head(data.T) + cards() + `<div class="main">${body}</div>`;
+    bindHead();
+    root.querySelectorAll('.card').forEach(c => c.onclick = () => { st.tab = c.dataset.tab; store.tab = st.tab; save(); render(); });
+    bindBody();
+    const m = root.querySelector('.box > .main'); if (m && st.keep) m.scrollTop = keepScroll; st.keep = false;
+  }
+  const issIn = i => !st.pf || i.ls.some(x => inS(x.p));
+  const arIn = x => !st.pf || (!!x.p && inS(x.p));
+  const arC = x => st.arAc < 0 ? x.tot : x.am[st.arAc], arP = x => st.arAc < 0 ? x.ptot : x.pam[st.arAc];
+  const arLbl = () => st.arAc < 0 ? '미수금 잔액' : `${AR[st.arAc][1]} 잔액`;
+  const pfName = () => !st.pf ? '' : st.pf.startsWith('g:') ? `${st.pf.slice(2)} 전체` : (data.pname[st.pf.slice(2)] || st.pf.slice(2));
+  const searchBar = (extra = '') => `<div class="bar"><input id="q" placeholder="검색 (계정·거래처·적요·프로젝트)" value="${esc(st.q)}" style="width:280px">${extra}<span class="sp"></span><button id="csv">이 표 CSV로 저장</button></div>`;
+  const match = (...xs) => !st.q || xs.join(' ').toLowerCase().includes(st.q.toLowerCase());
+
+  function vFixed() {
+    const d = data;
+    const lbl = { miss: '<span class="tag red">빠짐</span>', chg: '<span class="tag amb">금액 변동</span>', soon: '<span class="tag gry">예정</span>', done: '<span class="tag grn">처리됨</span>' };
+    const H = d.H;
+    const rows = d.fixed.filter(f => inS(f.last.p) && match(f.last.an, f.last.tn, f.last.pn, f.last.r) && (st.showDone || f.state !== 'done'));
+    st.csv = [['상태', '프로젝트', '계정', '거래처', `${H[2].m}월`, `${H[1].m}월`, `${H[0].m}월`, `${d.T.m}월`, '차이', '보통 날짜', '최근 적요'],
+      ...rows.map(f => [f.state, f.last.pn, f.last.an, f.last.tn, f.arr[2].amt, f.arr[1].amt, f.arr[0].amt, f.cur ? f.cur.amt : '', f.diff, f.exp, f.last.r])];
+    const done = d.fixed.filter(f => f.state === 'done' && inS(f.last.p)).length;
+    return `<div class="note">지난 3개월(${H[2].m}·${H[1].m}·${H[0].m}월)에 매달 들어온 고정비(통신·전력·수도광열·임차·리스·보험·용역·유지보수·지급수수료기타 등)를 프로젝트·계정·거래처 단위로 찾아 ${d.T.m}월에 들어왔는지 봐요.
+      ${d.isCur ? `이번 달은 보통 날짜+3일이 지나도 없으면 '빠짐'으로 표시해요.` : ''} 거래처가 바뀐 경우엔 빠짐으로 보일 수 있어요.</div>
+      ${searchBar(`<label class="mini"><input type="checkbox" id="sd" ${st.showDone ? 'checked' : ''}> 처리된 ${done}건도 보기</label>`)}
+      <table><tr><th>상태</th><th>프로젝트</th><th>계정</th><th>거래처</th><th class="n">${H[2].m}월</th><th class="n">${H[1].m}월</th><th class="n">${H[0].m}월</th><th class="n">${d.T.m}월</th><th class="n">차이</th><th class="n">보통 날짜</th><th>최근 적요</th><th>전표 바로가기</th></tr>
+      ${rows.map(f => `<tr class="${f.cur ? 'click' : ''}" data-fx="${esc(f.k)}"><td>${lbl[f.state]}</td><td>${esc(f.last.pn || '(없음)')}</td><td>${esc(f.last.an)}</td><td>${esc(f.last.tn)}</td>
+        <td class="n">${won(f.arr[2].amt)}</td><td class="n">${won(f.arr[1].amt)}</td><td class="n">${won(f.arr[0].amt)}</td><td class="n">${f.cur ? won(f.cur.amt) : '<span class="dim">—</span>'}</td>
+        <td class="n">${f.cur ? sgn(f.diff) : ''}</td><td class="n">${f.exp}일</td><td class="mini">${esc(f.last.r)}</td>
+        <td style="white-space:nowrap">${f.cur ? go(f.cur.v, `${d.T.m}월 ↗`) + ' ' : ''}${go(f.last.v, `${H[0].m}월 ↗`)}</td></tr>`).join('') || '<tr><td colspan="12" class="dim">해당 항목이 없어요</td></tr>'}</table>`;
+  }
+  function vIss() {
+    const d = data;
+    const lvTag = { red: 'red', amb: 'amb', gry: 'gry' };
+    const list = d.issues.filter(i => issIn(i) && (st.showOk || !store.ok[i.id]) && (st.showMinor || i.lv !== 'gry') && match(i.kind, i.note, ...i.ls.map(x => `${x.an} ${x.tn} ${x.r} ${x.pn}`)));
+    st.csv = [['구분', '날짜', '승인번호', '프로젝트', '계정', '거래처', '차대', '금액', '적요', '작성자', '설명'],
+      ...list.flatMap(i => i.ls.map(x => [i.kind, x.dt, x.n, x.pn, x.an, x.tn, x.dr ? '차변' : '대변', x.m, x.r, x.k, i.note]))];
+    const minor = d.issues.filter(i => i.lv === 'gry' && issIn(i)).length;
+    return `<div class="note">이번 기간 전표에서 차대 불일치, 같은 날 똑같이 두 번 이상 들어간 전표, 프로젝트가 빠진 손익·선수금 줄, 적요 없는 줄을 찾아요. 확인한 건은 [확인함]을 누르면 이 PC에서 숨겨져요.</div>
+      ${searchBar(`<label class="mini"><input type="checkbox" id="sm" ${st.showMinor ? 'checked' : ''}> 참고 항목 ${minor}건도 보기</label><label class="mini"><input type="checkbox" id="so" ${st.showOk ? 'checked' : ''}> 확인함 표시한 것도 보기</label>`)}
+      <table><tr><th>구분</th><th>날짜</th><th>승인번호</th><th>프로젝트</th><th>계정 / 거래처</th><th class="n">금액</th><th>적요</th><th>작성자</th><th></th></tr>
+      ${list.slice(0, 400).map(i => {
+        const vs = i.group || [i.ls];
+        return vs.map((ls, j) => ls.map((x, li) => `<tr class="${store.ok[i.id] ? 'ok' : ''}">
+          <td>${j === 0 && li === 0 ? `<span class="tag ${lvTag[i.lv]}">${esc(i.kind)}</span><div class="mini">${esc(i.note)}</div>` : ''}</td>
+          <td>${li === 0 ? `${x.dt.slice(4, 6)}/${x.dt.slice(6)}` : ''}</td><td style="white-space:nowrap">${li === 0 ? '#' + esc(x.n) + ' ' + go(x, '전표 ↗') : ''}</td><td>${esc(x.pn) || '<span class="tag red">없음</span>'}</td>
+          <td>${x.dr ? '' : '<span class="dim">(대)</span> '}${esc(x.an)}<div class="mini">${esc(x.tn)}</div></td><td class="n">${won(x.m)}</td><td class="mini">${esc(x.r)}</td><td class="mini">${esc(x.k)}</td>
+          <td>${j === 0 && li === 0 ? `<button data-ok="${esc(i.id)}">${store.ok[i.id] ? '되돌리기' : '확인함'}</button>` : ''}</td></tr>`).join('')).join('');
+      }).join('') || '<tr><td colspan="9" class="dim">확인할 전표가 없어요 👍</td></tr>'}
+      ${list.length > 400 ? `<tr><td colspan="9" class="dim">… 외 ${list.length - 400}건 (검색으로 좁혀 보세요)</td></tr>` : ''}</table>`;
+  }
+  function vCmp() {
+    const d = data;
+    const list = cmpFor().filter(c => (st.cmpAll || c.pl) && match(c.a, c.an));
+    st.csv = [['계정코드', '계정', `당월 1~${d.D}일`, `전월 1~${d.pD}일`, '증감', '증감률(%)', '전월 전체'], ...list.map(c => [c.a, c.an, c.cv, c.pv, c.diff, isFinite(pct(c.cv, c.pv)) ? pct(c.cv, c.pv).toFixed(1) : '신규', c.pf])];
+    return `<div class="note">${d.isCur ? `${d.T.m}월 1~${d.D}일과 ${d.H[0].m}월 1~${d.pD}일을 같은 기간으로 비교해요.` : `${d.T.m}월과 ${d.H[0].m}월 한 달 전체를 비교해요.`} 매출·영업외수익은 대변−차변, 비용은 차변−대변 기준. 줄을 누르면 ${d.T.m}월 전표가 나와요.</div>
+      ${searchBar(`<label class="mini"><input type="checkbox" id="ca" ${st.cmpAll ? 'checked' : ''}> 재무상태 계정도 보기</label>`)}
+      <table><tr><th>계정</th><th class="n">${d.T.m}월 1~${d.D}일</th><th class="n">${d.H[0].m}월 1~${d.pD}일</th><th class="n">증감</th><th class="n">증감률</th><th class="n">${d.H[0].m}월 전체</th></tr>
+      ${list.map(c => { const p = pct(c.cv, c.pv); const hot = c.pl && Math.abs(c.diff) >= 5e6 && Math.abs(p) >= 30;
+        return `<tr class="click" data-acct="${esc(c.a)}"><td>${hot ? '<span class="tag amb">크게 변함</span> ' : ''}${esc(c.an)} <span class="mini">${esc(c.a)}${c.pl ? '' : ' · ' + c.side}</span></td>
+        <td class="n">${won(c.cv)}</td><td class="n">${won(c.pv)}</td><td class="n">${sgn(c.diff)}</td><td class="n">${pctTxt(p)}</td><td class="n dim">${won(c.pf)}</td></tr>`; }).join('')}</table>`;
+  }
+  function vPl() {
+    const d = data;
+    const list = d.pl.filter(x => inS(x.p) && match(x.pn, x.p));
+    const tot = k => list.reduce((s, x) => s + x[k], 0);
+    st.csv = [['구분', '프로젝트코드', '프로젝트', '매출', '매출원가', '매출총이익', '판관비', '영업이익', '영업외(순)', '경상이익', '전월 같은 기간 경상이익', '증감'],
+      ...list.map(x => [x.grp, x.p, x.pn, x.rev, x.cogs, x.gp, x.sga, x.op, x.non, x.ord, x.pord, x.ord - x.pord])];
+    let g = '';
+    const rows = list.map(x => { const gh = x.grp !== g ? `<tr class="grp"><td colspan="10">${x.grp}</td></tr>` : ''; g = x.grp;
+      return gh + `<tr class="click" data-pjt="${esc(x.p)}"><td>${esc(x.pn)} <span class="mini">${esc(x.p)}</span></td><td class="n">${won(x.rev)}</td><td class="n">${won(x.cogs)}</td><td class="n">${won(x.gp)}</td><td class="n">${won(x.sga)}</td>
+        <td class="n">${won(x.op)}</td><td class="n">${won(x.non)}</td><td class="n"><b>${col(x.ord)}</b></td><td class="n dim">${won(x.pord)}</td><td class="n">${sgn(x.ord - x.pord)}</td></tr>`; }).join('');
+    return `<div class="note">프로젝트(지점)별 ${d.T.m}월 1~${d.D}일 손익이에요. 영업외에는 판매장려금(VWK)·이자 등이 들어가요.
+      ${d.isCur ? '<b>상품·부품 매출원가는 보통 월말에 한 번에 전표가 들어와서, 월중에는 영업 지점 이익이 크게 보여요.</b>' : ''} 줄을 누르면 일별 흐름과 계정별 내역이 나와요.</div>
+      ${searchBar()}
+      <table><tr><th>프로젝트</th><th class="n">매출</th><th class="n">매출원가</th><th class="n">매출총이익</th><th class="n">판관비</th><th class="n">영업이익</th><th class="n">영업외(순)</th><th class="n">경상이익</th><th class="n">${d.isCur ? '전월 같은 기간' : `${d.H[0].m}월 전체`}</th><th class="n">증감</th></tr>
+      ${rows}<tr class="tot"><td>합계</td><td class="n">${won(tot('rev'))}</td><td class="n">${won(tot('cogs'))}</td><td class="n">${won(tot('gp'))}</td><td class="n">${won(tot('sga'))}</td><td class="n">${won(tot('op'))}</td><td class="n">${won(tot('non'))}</td><td class="n">${col(tot('ord'))}</td><td class="n">${won(tot('pord'))}</td><td class="n">${sgn(tot('ord') - tot('pord'))}</td></tr></table>`;
+  }
+
+  function vAr() {
+    const d = data, A = d.ar;
+    if (!A || A.err) { st.csv = [[]]; return `<div class="err">미수금 잔액을 불러오지 못했어요. 거래처계정잔액(ACC3020)·멀티관리내역현황(ACC4030) 화면 권한이 있는지 확인해 주세요.<div class="mini">${esc(A ? A.err : '')}</div></div>`; }
+    const fd = s => `${s.slice(4, 6)}/${s.slice(6)}`;
+    const all = d.arRows.filter(x => arIn(x) && (arC(x) || arP(x)) && match(x.t, x.tn, x.pn, x.p)), list = all.filter(x => st.arAll || arC(x));
+    const one = st.arAc >= 0, idx = one ? [st.arAc] : AR.map((_, i) => i);
+    const sum = i => all.reduce((s, x) => s + x.am[i], 0), sC = all.reduce((s, x) => s + arC(x), 0), sP = all.reduce((s, x) => s + arP(x), 0);
+    st.csv = [['거래처코드', '거래처', '프로젝트코드', '프로젝트', ...idx.map(i => `${AR[i][1]}(${AR[i][0]})`), ...(one ? [] : ['합계']), `${fd(A.pEnd)} 잔액`, '증감'],
+      ...list.map(x => [x.t, x.tn, x.p, x.pn, ...idx.map(i => x.am[i]), ...(one ? [] : [x.tot]), arP(x), arC(x) - arP(x)])];
+    const gone = all.length - all.filter(x => arC(x)).length;
+    const noP = all.filter(x => !x.p).reduce((s, x) => s + arC(x), 0);
+    const chips = `<div class="bar">${[-1, ...AR.map((_, i) => i)].map(i => `<button class="chip ${st.arAc === i ? 'on' : ''}" data-arac="${i}">${i < 0 ? '전체' : `${AR[i][1]} <span class="mini">${AR[i][0]}</span>`}</button>`).join('')}</div>`;
+    const chk = d.arChk && d.arChk.length ? `<span class="tag red">거래처계정잔액과 ${d.arChk.length}건 다름</span>` : '<span class="tag grn">거래처계정잔액과 원 단위 일치</span>';
+    const groups = []; for (const x of list) { const g = groups[groups.length - 1]; if (g && g.t === x.t) g.ls.push(x); else groups.push({ t: x.t, ls: [x] }); }
+    const cells = (am, tot, p, b) => `${idx.map(i => am[i]).map(v => `<td class="n">${v ? (b || one ? `<b>${col(v)}</b>` : col(v)) : '<span class="dim">—</span>'}</td>`).join('')}${one ? '' : `<td class="n"><b>${col(tot)}</b></td>`}<td class="n dim">${won(p)}</td><td class="n">${sgn((one ? am[st.arAc] : tot) - p)}</td>`;
+    const body = groups.map(g => g.ls.map((x, j) => `<tr class="click" data-ar="${esc(x.k)}"><td>${j ? '' : `${esc(x.tn)} <span class="mini">${esc(x.t)}</span>`}</td>
+        <td>${x.p ? `${esc(x.pn)} <span class="mini">${esc(x.p)}</span>` : '<span class="tag amb">프로젝트 없음</span>'}${arC(x) < 0 ? ' <span class="tag red">마이너스</span>' : ''}</td>${cells(x.am, x.tot, arP(x))}</tr>`).join('')
+      + (g.ls.length > 1 ? `<tr class="grp click" data-ar="${esc(g.t)}|*"><td></td><td>거래처 소계 (${g.ls.length}개 프로젝트)</td>${cells(AR.map((_, i) => g.ls.reduce((s, x) => s + x.am[i], 0)), g.ls.reduce((s, x) => s + x.tot, 0), g.ls.reduce((s, x) => s + arP(x), 0), true)}</tr>` : '')).join('');
+    return `${chips}<div class="note">${fd(A.asOf)} 기준 거래처 × 프로젝트별 잔액이에요 (멀티관리내역현황 잔액기준, ${chk}). 전월말(${fd(A.pEnd)}) 잔액과 비교해요.
+      프로젝트는 전표에 입력된 그대로예요. 프로젝트 없이 입력된 잔액은 <span class="tag amb">프로젝트 없음</span>으로 따로 보여요${noP ? ` (현재 ${won(noP)})` : ''}.
+      청구는 프로젝트를 넣고 입금은 프로젝트 없이 넣는 식이면 한쪽은 마이너스, 한쪽은 플러스로 보여요.
+      줄을 누르면 그 프로젝트 전표만, 소계 줄을 누르면 거래처 전체 전표를 거래처원장에서 불러와요 (${d.H[2].m}월 1일 이전은 잔액 합계 한 줄).</div>
+      ${searchBar(`<label class="mini"><input type="checkbox" id="aa" ${st.arAll ? 'checked' : ''}> 기준일까지 다 받은 ${gone}줄도 보기</label>`)}
+      <table><tr><th>거래처</th><th>프로젝트</th>${idx.map(i => `<th class="n">${AR[i][1]}</th>`).join('')}${one ? '' : '<th class="n">합계</th>'}<th class="n">${fd(A.pEnd)} 잔액</th><th class="n">증감</th></tr>
+      ${body || `<tr><td colspan="${idx.length + 5}" class="dim">해당 거래처가 없어요</td></tr>`}
+      <tr class="tot"><td>합계 (${won(new Set(all.map(x => x.t)).size)}곳 · ${won(all.length)}줄${all.length > list.length ? `, 다 받은 ${all.length - list.length}줄 포함` : ''})</td><td></td>${idx.map(i => `<td class="n">${won(sum(i))}</td>`).join('')}${one ? '' : `<td class="n">${won(sC)}</td>`}<td class="n">${won(sP)}</td><td class="n">${sgn(sC - sP)}</td></tr></table>`;
+  }
+  function bindBody() {
+    const q = root.getElementById('q');
+    if (q) { q.oninput = e => { st.q = e.target.value; const pos = e.target.selectionStart; render(); const n = root.getElementById('q'); n.focus(); n.setSelectionRange(pos, pos); }; }
+    const ck = (id, k) => { const el = root.getElementById(id); if (el) el.onchange = e => { st[k] = e.target.checked; render(); }; };
+    ck('sd', 'showDone'); ck('sm', 'showMinor'); ck('so', 'showOk'); ck('ca', 'cmpAll'); ck('aa', 'arAll');
+    root.querySelectorAll('[data-ar]').forEach(r => r.onclick = () => drawAr(r.dataset.ar));
+    root.querySelectorAll('[data-arac]').forEach(b => b.onclick = () => { st.arAc = +b.dataset.arac; store.arAc = st.arAc; save(); render(); });
+    const csvB = root.getElementById('csv'); if (csvB) csvB.onclick = () => downloadCsv(st.csv, `아마란스현황판_${data.T.key}_${{ fixed: '고정비', iss: '이상전표', cmp: '전월대비', pl: '지점손익', ar: '미수금' }[st.tab]}.csv`);
+    root.querySelectorAll('[data-ok]').forEach(b => b.onclick = () => { const id = b.dataset.ok; if (store.ok[id]) delete store.ok[id]; else store.ok[id] = TODAY; save(); st.keep = true; render(); });
+    root.querySelectorAll('[data-acct]').forEach(r => r.onclick = () => drawAcct(r.dataset.acct));
+    root.querySelectorAll('[data-pjt]').forEach(r => r.onclick = () => drawPjt(r.dataset.pjt));
+    root.querySelectorAll('[data-fx]').forEach(r => r.onclick = () => { const f = data.fixed.find(x => x.k === r.dataset.fx); if (f && f.cur) drawRows(`${f.last.pn} · ${f.last.an} · ${f.last.tn}`, data.rows.filter(x => `${x.p}|${x.a}|${x.t}` === f.k && x.dr)); });
+  }
+  function downloadCsv(rows, name) {
+    const e = v => (v == null ? '' : /[",\r\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v));
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['﻿' + rows.map(r => r.map(e).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+    a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  }
+
+  function closeDrawer() { const d = root.querySelector('.drawer'); if (d) d.remove(); if (st.pend) { st.pend = false; st.keep = true; render(); } }
+  function drawer(title, html) {
+    closeDrawer();
+    const el = document.createElement('div'); el.className = 'drawer';
+    el.innerHTML = `<header><h1 style="font-size:16px">${title}</h1><span class="sp"></span><button class="x" id="dx">✕</button></header><div class="main">${html}</div>`;
+    box.appendChild(el); el.querySelector('#dx').onclick = closeDrawer;
+    return el;
+  }
+  const rowsTable = ls => `<table><tr><th>날짜</th><th>승인번호</th><th>프로젝트</th><th>계정</th><th>거래처</th><th class="n">차변</th><th class="n">대변</th><th>적요</th><th>작성자</th></tr>
+    ${ls.slice(0, 500).map(x => `<tr><td>${x.dt.slice(4, 6)}/${x.dt.slice(6)}</td><td style="white-space:nowrap">#${esc(x.n)} ${go(x)}</td><td>${esc(x.pn)}</td><td>${esc(x.an)}</td><td>${esc(x.tn)}</td><td class="n">${x.dr ? won(x.m) : ''}</td><td class="n">${x.dr ? '' : won(x.m)}</td><td class="mini">${esc(x.r)}</td><td class="mini">${esc(x.k)}</td></tr>`).join('')}
+    ${ls.length > 500 ? `<tr><td colspan="9" class="dim">금액 큰 순 500줄만 보여요 (전체 ${won(ls.length)}줄)</td></tr>` : ''}</table>`;
+  function drawRows(title, ls) {
+    ls = [...ls].sort((a, b) => b.m - a.m);
+    drawer(esc(title) + ` <span class="sub">${won(ls.length)}줄</span>`, rowsTable(ls));
+  }
+  async function drawAr(key) {
+    const d = data, cut = key.lastIndexOf('|'), t = key.slice(0, cut), p = key.slice(cut + 1), allP = p === '*';
+    const rs = d.arRows.filter(y => y.t === t && (allP || y.p === p)); if (!rs.length) return;
+    const am = AR.map((_, i) => rs.reduce((s, y) => s + y.am[i], 0)), pam = AR.map((_, i) => rs.reduce((s, y) => s + y.pam[i], 0));
+    const pOk = r => { const c = String(r.pjtCode || '').trim(); return allP || (p ? c === p : (!c || c === 'NOCODE')); };
+    const from = `${d.H[2].key}01`, to = d.ar.asOf, fd = s => `${s.slice(4, 6)}/${s.slice(6)}`;
+    const codes = st.arAc >= 0 ? [st.arAc] : AR.map((_, i) => i).filter(i => am[i] || pam[i]);
+    const pl = allP ? '프로젝트 전체' : p ? `${rs[0].pn} ${p}` : '프로젝트 없음';
+    const el = drawer(`${esc(rs[0].tn)} <span class="sub">${esc(t)} · ${esc(pl)} · ${st.arAc >= 0 ? AR[st.arAc][1] : '미수금 전체'} · ${fd(from)}~${fd(to)}</span>`, '<div class="load">거래처원장 불러오는 중…</div>');
+    const parts = [];
+    for (const i of codes) {
+      let ls;
+      try { ls = await arLedger(t, AR[i][0], from, to); } catch (e) { parts.push(`<h3>${AR[i][1]}</h3><div class="err">${esc(e.message || e)}</div>`); continue; }
+      const lines = ls.filter(r => r.grp === '1' && pOk(r));
+      const net = lines.reduce((s, r) => s + Number(r.acctAmDr || 0) - Number(r.acctAmCr || 0), 0);
+      const carry = am[i] - net;
+      const lc = ls.find(r => r.grp === '0'), ok = !allP || Number(lc ? lc.acctAmRest : 0) === carry;
+      let body = '', mon = '', run = carry, md = 0, mc = 0;
+      const mEnd = () => { if (mon) body += `<tr class="grp"><td colspan="4">${+mon}월 계</td><td class="n">${won(md)}</td><td class="n">${won(mc)}</td><td></td><td></td></tr>`; md = mc = 0; };
+      for (const r of lines) {
+        const m = r.fillDt.slice(4, 6); if (m !== mon) { mEnd(); mon = m; }
+        const dr = Number(r.acctAmDr || 0), cr = Number(r.acctAmCr || 0); run += dr - cr; md += dr; mc += cr;
+        const v = { dc: r.deptCd, ec: r.empCd, idt: r.isuDt, isq: r.isuSq, l: r.lnSq };
+        body += `<tr><td>${fd(r.fillDt)}</td><td style="white-space:nowrap">#${esc(r.fillNb)} ${go(v)}</td><td>${esc(r.pjtName || '') || '<span class="dim">없음</span>'}</td><td class="mini">${esc(r.rmkDc)}</td>
+          <td class="n">${dr ? won(dr) : ''}</td><td class="n">${cr ? won(cr) : ''}</td><td class="n">${col(run)}</td><td class="mini">${esc(r.empNm || '')}</td></tr>`;
+      }
+      mEnd();
+      parts.push(`<h3 style="margin:14px 0 6px">${AR[i][1]} <span class="mini">${AR[i][0]}</span> · 잔액 ${col(am[i])} ${ok ? '' : '<span class="tag red">거래처원장 이월 잔액과 다름</span>'}</h3>
+        <table><tr><th>날짜</th><th>승인번호</th><th>프로젝트</th><th>적요</th><th class="n">차변</th><th class="n">대변</th><th class="n">잔액</th><th>작성자</th></tr>
+        <tr class="tot"><td colspan="4">${d.H[2].m}월 1일 이전 합계 (이월 잔액)</td><td></td><td></td><td class="n">${col(carry)}</td><td></td></tr>
+        ${body || '<tr><td colspan="8" class="dim">이 기간 전표가 없어요</td></tr>'}</table>`);
+      if (!el.isConnected) return; // 닫았으면 그만
+      el.querySelector('.main').innerHTML = parts.join('') + (parts.length < codes.length ? '<div class="load">다음 계정 불러오는 중…</div>' : '');
+    }
+    if (!codes.length) el.querySelector('.main').innerHTML = '<div class="dim">이 거래처는 고른 계정에 잔액·전표가 없어요</div>';
+  }
+  function drawAcct(a) {
+    const c = cmpFor().find(x => x.a === a);
+    drawRows(`${c ? c.an : a} (${a})${st.pf ? ' · ' + pfName() : ''} · ${data.T.m}월 1~${data.D}일`, data.rows.filter(x => x.a === a && inS(x.p)));
+  }
+  function drawPjt(p) {
+    const d = data, x = d.pl.find(y => y.p === p); if (!x) return;
+    const c = d.agg.pjt[p], q = d.aggH[0].pjt[p];
+    const cum = (o, n) => { const out = []; let s = 0; for (let i = 1; i <= n; i++) { s += o ? (o.rev[i]) : 0; out.push(s); } return out; };
+    const cumO = (o, n) => { const out = []; let s = 0; for (let i = 1; i <= n; i++) { s += o ? (o.rev[i] - o.cogs[i] - o.sga[i] + o.non[i]) : 0; out.push(s); } return out; };
+    const chart = (title, a, b) => {
+      const W = 440, Hh = 150, n = Math.max(d.T.days, d.H[0].days), all = [...a, ...b, 0], mx = Math.max(...all), mn = Math.min(...all), rg = (mx - mn) || 1;
+      const X = i => 36 + (i / (n - 1)) * (W - 46), Y = v => 10 + (1 - (v - mn) / rg) * (Hh - 30);
+      const path = arr => arr.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join('');
+      return `<div style="background:#fbfaff;border-radius:12px;padding:10px 12px"><div style="font-weight:600;margin-bottom:2px">${title}</div>
+        <div class="lg"><span><i></i>${d.T.m}월 ${won(a[a.length - 1] || 0)}</span><span><i class="p"></i>${d.H[0].m}월 ${d.isCur ? `${won(b[Math.min(a.length, b.length) - 1] || 0)} (같은 날까지)` : `${won(b[b.length - 1] || 0)} (전체)`}</span></div>
+        <svg width="${W}" height="${Hh}" style="display:block"><line x1="36" x2="${W - 10}" y1="${Y(0)}" y2="${Y(0)}" stroke="#e3e0f3"/>
+        <text x="0" y="${Y(mx) + 4}" font-size="10" fill="#9a97b0">${(mx / 1e6).toFixed(0)}백만</text><text x="0" y="${Y(mn) + 4}" font-size="10" fill="#9a97b0">${(mn / 1e6).toFixed(0)}백만</text>
+        <path d="${path(b)}" fill="none" stroke="#a9a6bd" stroke-width="2" stroke-dasharray="5 4"/><path d="${path(a)}" fill="none" stroke="${P}" stroke-width="2.5"/>
+        <text x="36" y="${Hh - 4}" font-size="10" fill="#9a97b0">1일</text><text x="${W - 30}" y="${Hh - 4}" font-size="10" fill="#9a97b0">${n}일</text></svg></div>`;
+    };
+    const byAcct = {};
+    for (const r of d.rows) if (r.p === p && cls(r.a)) { const k = cls(r.a); const o = byAcct[r.a] || (byAcct[r.a] = { an: r.an, k, v: 0 }); o.v += ((k === 'rev' || k === 'non') ? (r.dr ? -1 : 1) : (r.dr ? 1 : -1)) * r.m; }
+    const kn = { rev: '매출', cogs: '매출원가', sga: '판관비', non: '영업외' };
+    const accts = Object.entries(byAcct).sort((a, b) => ['rev', 'cogs', 'sga', 'non'].indexOf(a[1].k) - ['rev', 'cogs', 'sga', 'non'].indexOf(b[1].k) || Math.abs(b[1].v) - Math.abs(a[1].v));
+    const el = drawer(`${esc(x.pn)} <span class="sub">${esc(p)} · ${d.T.m}월 1~${d.D}일</span>`,
+      `<div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px">${chart('매출 누적', cum(c, d.D), cum(q, d.H[0].days))}${chart('경상이익 누적', cumO(c, d.D), cumO(q, d.H[0].days))}</div>
+      <table><tr><th>구분</th><th>계정</th><th class="n">금액</th></tr>${accts.map(([a, o]) => `<tr class="click" data-pa="${esc(a)}"><td><span class="tag gry">${kn[o.k]}</span></td><td>${esc(o.an)} <span class="mini">${esc(a)}</span></td><td class="n">${won(o.v)}</td></tr>`).join('')}</table>`);
+    el.querySelectorAll('[data-pa]').forEach(r => r.onclick = () => drawRows(`${x.pn} · ${byAcct[r.dataset.pa].an}`, d.rows.filter(y => y.p === p && y.a === r.dataset.pa)));
+  }
+
+  start();
+})();

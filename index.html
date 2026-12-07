@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>재무팀 현황판 설치</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#e9e6f4;color:#2b2540;font:15px/1.7 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+main{max-width:1120px;margin:0 auto;padding:44px 22px 60px}
+h1{font-size:32px;margin:0 0 6px;letter-spacing:-.02em} h1 b{color:#7c6cf6}
+.lead{color:#5f5878;margin:0 0 22px}
+.how{background:#fff;border:1px solid #d9d3ef;border-radius:16px;padding:14px 20px;margin-bottom:18px;box-shadow:0 2px 6px rgba(60,40,140,.08)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media (max-width:900px){.grid{grid-template-columns:1fr}}
+.card{background:#fff;border:1px solid #d9d3ef;border-radius:20px;padding:22px 26px;box-shadow:0 2px 8px rgba(60,40,140,.08)}
+.top{display:flex;gap:14px;align-items:center} .ic{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;font-size:26px}
+h2{margin:0;font-size:22px} .where{margin:0;color:#7a7396;font-size:13px}
+h3{font-size:15px;margin:18px 0 4px;padding-bottom:4px;border-bottom:2px solid #ece8fb;color:#352f5c}
+.btnrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.drag{display:inline-block;color:#fff;font-weight:700;font-size:17px;padding:12px 24px;border-radius:999px;text-decoration:none;box-shadow:0 8px 22px rgba(90,80,200,.3);cursor:grab}
+.hint{color:#7a7396;font-size:13px}
+details{background:#f6f4fc;border-radius:12px;padding:8px 14px;margin:6px 0} summary{cursor:pointer;color:#5b4bd6;font-weight:600}
+textarea{width:100%;height:70px;font:12px/1.4 Consolas,monospace;border:1px solid #d9d3ef;border-radius:10px;padding:8px;background:#fff}
+button{font:inherit;padding:6px 16px;border-radius:999px;border:0;background:#e5e0fa;color:#4b3fc4;font-weight:600;cursor:pointer}
+ol,ul{padding-left:1.3em;margin:4px 0} li{margin-bottom:4px}
+.foot{color:#7a7396;font-size:13px;margin-top:22px} .foot a{color:#5b4bd6}
+</style></head><body><main>
+<h1><b>재무팀</b> 현황판</h1>
+<p class="lead">하이웍스와 아마란스에서 버튼 하나로 여는 재무팀 업무 현황판 2가지입니다. 각자 자기 로그인으로 조회하며, 회계·결재 데이터는 내 PC 브라우저 밖으로 나가지 않습니다.</p>
+<div class="how"><b>설치는 한 번만</b> — 크롬 즐겨찾기 바가 안 보이면 <b>Ctrl + Shift + B</b>를 누르고, 아래 색 버튼을 즐겨찾기 바로 <b>끌어다 놓으세요</b>.
+버튼은 누를 때마다 최신 버전을 받아 오므로 기능이 바뀌어도 다시 설치할 필요가 없습니다.</div>
+<div class="grid">
+<section class="card">
+  <div class="top"><div class="ic" style="background:linear-gradient(135deg,#7c6cf6,#9d90ff)">🧾</div>
+    <div><h2>지결 현황판</h2><p class="where">하이웍스 전자결재에서 누르기</p></div></div>
+  <p>결재가 끝나 재무팀이 확인할 지출결의서를 담당·부서·경과일별로 한 화면에 모아 보여 줍니다.</p>
+  <p class="btnrow"><a class="drag" style="background:linear-gradient(135deg,#7c6cf6,#9d90ff)" href="javascript:(async()=%3E{try{const%20r=await%20fetch(&#x27;https://raw.githubusercontent.com/AP-Fin-Dashboards/a10dash/main/apdash.js?t=&#x27;+Date.now(),{cache:&#x27;no-store&#x27;});if(!r.ok)throw%20new%20Error(&#x27;HTTP%20&#x27;+r.status);(0,eval)(await%20r.text())}catch(e){alert(&#x27;%EC%A7%80%EA%B2%B0%20%ED%98%84%ED%99%A9%ED%8C%90%EC%9D%84%20%EB%B6%88%EB%9F%AC%EC%98%A4%EC%A7%80%20%EB%AA%BB%ED%96%88%EC%96%B4%EC%9A%94:%20&#x27;+e.message)}})()" onclick="event.preventDefault();alert('누르지 말고 즐겨찾기 바로 끌어다 놓으세요.')">🧾 지결 현황판</a>
+    <span class="hint">← 즐겨찾기 바로 끌어다 놓기</span></p>
+  <details><summary>끌어다 놓기가 안 될 때</summary>
+    <ol><li>즐겨찾기 바에서 오른쪽 클릭 → <b>페이지 추가</b></li><li>이름: <b>지결 현황판</b></li><li>URL 칸에 아래 내용을 붙여넣고 저장</li></ol>
+    <textarea readonly>javascript:(async()=%3E{try{const%20r=await%20fetch(&#x27;https://raw.githubusercontent.com/AP-Fin-Dashboards/a10dash/main/apdash.js?t=&#x27;+Date.now(),{cache:&#x27;no-store&#x27;});if(!r.ok)throw%20new%20Error(&#x27;HTTP%20&#x27;+r.status);(0,eval)(await%20r.text())}catch(e){alert(&#x27;%EC%A7%80%EA%B2%B0%20%ED%98%84%ED%99%A9%ED%8C%90%EC%9D%84%20%EB%B6%88%EB%9F%AC%EC%98%A4%EC%A7%80%20%EB%AA%BB%ED%96%88%EC%96%B4%EC%9A%94:%20&#x27;+e.message)}})()</textarea><button type="button" class="cp">복사하기</button> <small class="ok"></small></details>
+  <h3>쓰는 법</h3><ol><li>하이웍스에 로그인하고 <b>전자결재</b> 화면을 엽니다.</li><li>즐겨찾기 바의 <b>🧾 지결 현황판</b>을 누릅니다. 다시 누르면 닫힙니다.</li><li><b>확인</b> 칸이 지금 처리할 문서입니다. 진행·예정 칸을 누르면 목록이 바뀝니다.</li></ol>
+  <h3>주요 기능</h3><ul><li>담당자별·부서별 보기, 오래된 순 정렬, 4일 넘은 건 표시</li><li>행의 <b>확인</b> — 지결 본문과 첨부 증빙을 나란히 보고 확대·인쇄</li><li><b>완료 처리</b> — 한 번 물어본 뒤 내 의견을 달고 확인까지 (누를 때만 기록이 남음)</li><li><b>확인만 일괄 처리</b> — 다른 담당 지결을 의견 없이 내 확인함에서 정리</li><li>담당 설정·숨기기는 각자 PC에만 저장</li></ul>
+</section>
+<section class="card">
+  <div class="top"><div class="ic" style="background:linear-gradient(135deg,#5b8def,#7fb0ff)">📊</div>
+    <div><h2>아마란스 현황판</h2><p class="where">아마란스10(erp.vwautoplatz.co.kr)에서 누르기</p></div></div>
+  <p>아마란스 전표를 받아 오늘 확인할 것과 손익·거래처원장을 한눈에 보여 줍니다.</p>
+  <p class="btnrow"><a class="drag" style="background:linear-gradient(135deg,#5b8def,#7fb0ff)" href="javascript:(async()=%3E{try{const%20r=await%20fetch(&#x27;https://raw.githubusercontent.com/AP-Fin-Dashboards/a10dash/main/a10dash.js?t=&#x27;+Date.now(),{cache:&#x27;no-store&#x27;});if(!r.ok)throw%20new%20Error(&#x27;HTTP%20&#x27;+r.status);(0,eval)(await%20r.text())}catch(e){alert(&#x27;%EC%95%84%EB%A7%88%EB%9E%80%EC%8A%A4%20%ED%98%84%ED%99%A9%ED%8C%90%EC%9D%84%20%EB%B6%88%EB%9F%AC%EC%98%A4%EC%A7%80%20%EB%AA%BB%ED%96%88%EC%96%B4%EC%9A%94:%20&#x27;+e.message)}})()" onclick="event.preventDefault();alert('누르지 말고 즐겨찾기 바로 끌어다 놓으세요.')">📊 아마란스 현황판</a>
+    <span class="hint">← 즐겨찾기 바로 끌어다 놓기</span></p>
+  <details><summary>끌어다 놓기가 안 될 때</summary>
+    <ol><li>즐겨찾기 바에서 오른쪽 클릭 → <b>페이지 추가</b></li><li>이름: <b>아마란스 현황판</b></li><li>URL 칸에 아래 내용을 붙여넣고 저장</li></ol>
+    <textarea readonly>javascript:(async()=%3E{try{const%20r=await%20fetch(&#x27;https://raw.githubusercontent.com/AP-Fin-Dashboards/a10dash/main/a10dash.js?t=&#x27;+Date.now(),{cache:&#x27;no-store&#x27;});if(!r.ok)throw%20new%20Error(&#x27;HTTP%20&#x27;+r.status);(0,eval)(await%20r.text())}catch(e){alert(&#x27;%EC%95%84%EB%A7%88%EB%9E%80%EC%8A%A4%20%ED%98%84%ED%99%A9%ED%8C%90%EC%9D%84%20%EB%B6%88%EB%9F%AC%EC%98%A4%EC%A7%80%20%EB%AA%BB%ED%96%88%EC%96%B4%EC%9A%94:%20&#x27;+e.message)}})()</textarea><button type="button" class="cp">복사하기</button> <small class="ok"></small></details>
+  <h3>쓰는 법</h3><ol><li>크롬에서 아마란스10에 로그인합니다.</li><li>즐겨찾기 바의 <b>📊 아마란스 현황판</b>을 누릅니다.</li><li>처음에는 2분쯤 걸려요(연간 누계는 그 뒤 몇 분 동안 뒤에서 받음). 다음부터는 바로 열려요.</li><li>열어 둔 탭은 <b>오전 8:10·낮 12:00·오후 4:30</b>에 스스로 최신으로 바뀝니다.</li></ol>
+  <h3>주요 기능</h3><ul><li><b>🏠 홈</b> — 고정비현황·이상 전표·크게 변한 계정·월별 총 손익(연간 누계)·영업/AS 지점 경상이익</li><li><b>전표 검색</b> — 적요·거래처·차대번호·금액으로 찾고 프로젝트별로 좁히기</li><li><b>거래처원장</b> — 계정과목을 넣으면 거래처별 잔액, 누르면 최근 3개월 원장</li><li><b>📋 전표현황판</b> — 빠진 월 고정비, 이상 전표, 계정별 전월 대비, 지점별 손익 (지점 선택)</li></ul>
+</section></div>
+<p class="foot">여기에는 화면 코드만 있고 데이터는 없습니다 · 코드: <a href="https://github.com/AP-Fin-Dashboards/a10dash">https://github.com/AP-Fin-Dashboards/a10dash</a> · 페이지 갱신 2026-12-07 14:42</p>
+</main>
+<script>
+document.querySelectorAll('.cp').forEach(b=>b.onclick=async()=>{const t=b.parentElement.querySelector('textarea'),ok=b.parentElement.querySelector('.ok');try{await navigator.clipboard.writeText(t.value);ok.textContent='복사했습니다.'}catch(e){t.select();ok.textContent='선택된 내용을 Ctrl+C로 복사하세요.'}});
+</script></body></html>

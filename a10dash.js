@@ -1,15 +1,18 @@
 (() => {
   'use strict';
   if (location.host !== 'erp.vwautoplatz.co.kr') { alert('아마란스10(erp.vwautoplatz.co.kr) 화면에서 눌러 주세요.'); return; }
-  const VER = '20261207-144625'; // build.py가 빌드 시각을 넣는다
+  const VER = '20261207-145205'; // build.py가 빌드 시각을 넣는다
+  const CFG = { coCd: '3010', coNm: '아우토플라츠', divCds: '1000|', pageSize: 1000 };
+  const coOk = () => document.title.includes(CFG.coNm);
+  const coMsg = () => `지금 아마란스가 '${document.title}'(으)로 열려 있어요.\n오른쪽 위 회사 선택에서 ${CFG.coNm}(으)로 바꾼 뒤 다시 눌러 주세요.`;
+  if (!coOk()) { alert(coMsg()); return; }
   if (window.__a10dash) {
-    if (window.__a10dash.ver === VER) { window.__a10dash.show(); return; }
+    if (window.__a10dash.ver === VER && window.__a10dash.co === CFG.coCd) { window.__a10dash.show(); return; }
     if (window.__a10dash.destroy) window.__a10dash.destroy();
     else document.querySelectorAll('body > div[style*="2147483000"]').forEach(e => e.remove());
     delete window.__a10dash;
   }
 
-  const CFG = { coCd: '3010', coNm: '아우토플라츠', divCds: '1000|', pageSize: 1000 };
   const cookie = (n) => { const m = document.cookie.split(';').map(c => c.trim()).find(c => c.startsWith(n + '=')); return m ? decodeURIComponent(m.slice(n.length + 1)) : ''; };
   async function sign(token, key, tid, ts, path) {
     const enc = new TextEncoder();
@@ -20,6 +23,7 @@
   async function call(path, body, menu) {
     const token = cookie('BIZCUBE_AT'), key = cookie('BIZCUBE_HK');
     if (!token || !key) throw new Error('로그인이 필요해요. 아마란스에 다시 로그인해 주세요.');
+    if (!coOk()) throw new Error(coMsg().replace('\n', ' '));
     const tid = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
     const ts = String(Math.floor(Date.now() / 1000));
     const res = await fetch(path, {
@@ -124,7 +128,7 @@
   const idb = (() => {
     let dbp;
     const open = () => dbp || (dbp = new Promise((res, rej) => {
-      const q = indexedDB.open('a10dash', 1);
+      const q = indexedDB.open(CFG.coCd === '3010' ? 'a10dash' : 'a10dash_' + CFG.coCd, 1);
       q.onupgradeneeded = () => q.result.createObjectStore('agg');
       q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error);
     }));
@@ -139,7 +143,7 @@
     return f > settle;
   };
 
-  const LS = 'a10dash.v1';
+  const LS = CFG.coCd === '3010' ? 'a10dash.v1' : 'a10dash.v1.' + CFG.coCd; // 법인별로 따로 저장
   const store = (() => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { return {}; } })();
   store.ok = store.ok || {};
   const save = () => localStorage.setItem(LS, JSON.stringify(store));
@@ -250,7 +254,7 @@
     const d = new Date(n); d.setDate(d.getDate() - 1); d.setHours(AUTO[AUTO.length - 1][0], AUTO[AUTO.length - 1][1], 0, 0); return d;
   };
   const timer = setInterval(() => { if (data && !st.loading && data.at < slot()) load(false, true); }, 60000);
-  window.__a10dash = { show, ver: VER, destroy: () => { clearInterval(timer); document.removeEventListener('keydown', onKey); host.remove(); } };
+  window.__a10dash = { show, ver: VER, co: CFG.coCd, destroy: () => { clearInterval(timer); document.removeEventListener('keydown', onKey); host.remove(); } };
 
   let data = null;
   let tl = null; // 거래처원장 탭 결과 { ac, A, rows, err, loading, key }
@@ -572,7 +576,7 @@
     const ck = (id, k) => { const el = root.getElementById(id); if (el) el.onchange = e => { st[k] = e.target.checked; render(); }; };
     ck('sd', 'showDone'); ck('sm', 'showMinor'); ck('so', 'showOk'); ck('ca', 'cmpAll');
     bindTl();
-    const csvB = root.getElementById('csv'); if (csvB) csvB.onclick = () => downloadCsv(st.csv, `아마란스현황판_${data.T.key}_${{ fixed: '고정비', iss: '이상전표', cmp: '전월대비', pl: '지점손익', tl: `거래처원장_${tl && tl.A ? tl.A.ac : ''}` }[st.tab]}.csv`);
+    const csvB = root.getElementById('csv'); if (csvB) csvB.onclick = () => downloadCsv(st.csv, `아마란스현황판_${CFG.coNm}_${data.T.key}_${{ fixed: '고정비', iss: '이상전표', cmp: '전월대비', pl: '지점손익', tl: `거래처원장_${tl && tl.A ? tl.A.ac : ''}` }[st.tab]}.csv`);
     root.querySelectorAll('[data-ok]').forEach(b => b.onclick = () => { const id = b.dataset.ok; if (store.ok[id]) delete store.ok[id]; else store.ok[id] = TODAY; save(); st.keep = true; render(); });
     root.querySelectorAll('[data-acct]').forEach(r => r.onclick = () => drawAcct(r.dataset.acct));
     root.querySelectorAll('[data-pjt]').forEach(r => r.onclick = () => drawPjt(r.dataset.pjt));
@@ -753,7 +757,7 @@
     };
     el.querySelector('#spf').onchange = show;
     el.querySelector('#scsv').onclick = () => downloadCsv([['날짜', '승인번호', '프로젝트코드', '프로젝트', '계정코드', '계정', '거래처코드', '거래처', '차변', '대변', '적요', '작성자'],
-      ...cur.map(x => [x.dt, x.n, x.p, x.pn, x.a, x.an, x.t, x.tn, x.dr ? x.m : '', x.dr ? '' : x.m, x.r, x.k])], `아마란스현황판_${data.T.key}_전표검색_${v}.csv`);
+      ...cur.map(x => [x.dt, x.n, x.p, x.pn, x.a, x.an, x.t, x.tn, x.dr ? x.m : '', x.dr ? '' : x.m, x.r, x.k])], `아마란스현황판_${CFG.coNm}_${data.T.key}_전표검색_${v}.csv`);
     show();
   }
   function bindHome() {

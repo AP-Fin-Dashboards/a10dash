@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   if (location.host !== 'erp.vwautoplatz.co.kr') { alert('아마란스10(erp.vwautoplatz.co.kr) 화면에서 눌러 주세요.'); return; }
-  const VER = '20261207-142754'; // build.py가 빌드 시각을 넣는다
+  const VER = '20261207-143004'; // build.py가 빌드 시각을 넣는다
   if (window.__a10dash) {
     if (window.__a10dash.ver === VER) { window.__a10dash.show(); return; }
     if (window.__a10dash.destroy) window.__a10dash.destroy();
@@ -697,12 +697,13 @@
     const bw = 56, gap = W / bs.length;
     const bars = bs.map((b, i) => { const cx = gap * i + gap / 2, h = Math.abs(b.v) / mx * span, x = cx - bw / 2, y = b.v >= 0 ? zero - h : zero;
       const ly = b.v >= 0 ? y - 5 : y + h + 13;
-      const fill = b.ytd ? (b.v < 0 ? '#c23a5e' : '#4b3fc4') : (b.v < 0 ? '#ef8fa8' : P);
+      const GOLD = 'url(#gold)';
+      const fill = b.ytd ? GOLD : (b.v < 0 ? '#ef8fa8' : P);
       const bar = b.wait ? `<text x="${cx}" y="${zero - 5}" font-size="11" text-anchor="middle" fill="#9a97b0">받는 중…</text>`
         : `<rect x="${x}" y="${y}" width="${bw}" height="${Math.max(h, 1)}" rx="6" fill="${fill}" opacity="${b.part ? .55 : 1}"/><text x="${cx}" y="${ly}" font-size="11" text-anchor="middle" fill="#5d5a78"${b.ytd ? ' font-weight="700"' : ''}>${(b.v / 1e6).toFixed(0)}백만</text>`;
       return `${b.ytd ? `<line x1="${gap * i}" x2="${gap * i}" y1="${top - 10}" y2="${Hh - 18}" stroke="#e3e0f3" stroke-dasharray="4 4"/>` : ''}${bar}
-        <text x="${cx}" y="${Hh - 6}" font-size="11.5" text-anchor="middle" fill="${b.ytd ? '#4b3fc4' : '#77748f'}"${b.ytd ? ' font-weight="700"' : ''}>${b.lb}</text>`; }).join('');
-    const svg = `<svg viewBox="0 0 ${W} ${Hh}" width="100%" style="display:block;max-height:220px"><line x1="0" x2="${W}" y1="${zero}" y2="${zero}" stroke="#e3e0f3"/>${bars}</svg>`;
+        <text x="${cx}" y="${Hh - 6}" font-size="11.5" text-anchor="middle" fill="${b.ytd ? '#a8801a' : '#77748f'}"${b.ytd ? ' font-weight="700"' : ''}>${b.lb}</text>`; }).join('');
+    const svg = `<svg viewBox="0 0 ${W} ${Hh}" width="100%" style="display:block;max-height:220px"><defs><linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5d77a"/><stop offset="1" stop-color="#c9a227"/></linearGradient></defs><line x1="0" x2="${W}" y1="${zero}" y2="${zero}" stroke="#e3e0f3"/>${bars}</svg>`;
     const yc = k => full ? (k === 'ord' ? `<b>${col(Y[k])}</b>` : won(Y[k])) : `<span class="dim">${yk && yk.err ? '실패' : '…'}</span>`;
     const r = (t, k, b) => `<tr${b ? ' class="tot"' : ''}><td>${t}</td>${ms.map(m => `<td class="n">${b ? col(m[k]) : won(m[k])}</td>`).join('')}<td class="n" style="background:#f6f4ff">${yc(k)}</td></tr>`;
     const yh = `${d.T.y}년 누계 <span class="mini">1~${d.T.m}월${d.isCur ? ` ${d.D}일` : ''}</span>`;

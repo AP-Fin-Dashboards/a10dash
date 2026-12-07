@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   if (location.host !== 'erp.vwautoplatz.co.kr') { alert('아마란스10(erp.vwautoplatz.co.kr) 화면에서 눌러 주세요.'); return; }
-  const VER = '20261207-133150'; // build.py가 빌드 시각을 넣는다
+  const VER = '20261207-134113'; // build.py가 빌드 시각을 넣는다
   if (window.__a10dash) {
     if (window.__a10dash.ver === VER) { window.__a10dash.show(); return; }
     if (window.__a10dash.destroy) window.__a10dash.destroy();
@@ -218,7 +218,13 @@
   root.querySelector('.bg').onclick = hide;
   const onKey = e => { if (e.key === 'Escape' && host.style.display !== 'none') { if (root.querySelector('.drawer')) closeDrawer(); else hide(); } };
   document.addEventListener('keydown', onKey);
-  const slot = () => { const d = new Date(); d.setHours(d.getHours() >= 12 ? 12 : 0, 0, 0, 0); return d; };
+  const AUTO = [[8, 10], [12, 0], [16, 30]];
+  const AUTO_TXT = '8:10·12:00·16:30';
+  const slot = () => {
+    const n = new Date();
+    for (let i = AUTO.length - 1; i >= 0; i--) { const d = new Date(n); d.setHours(AUTO[i][0], AUTO[i][1], 0, 0); if (d <= n) return d; }
+    const d = new Date(n); d.setDate(d.getDate() - 1); d.setHours(AUTO[AUTO.length - 1][0], AUTO[AUTO.length - 1][1], 0, 0); return d;
+  };
   const timer = setInterval(() => { if (data && !st.loading && data.at < slot()) load(false, true); }, 60000);
   window.__a10dash = { show, ver: VER, destroy: () => { clearInterval(timer); document.removeEventListener('keydown', onKey); host.remove(); } };
 
@@ -440,7 +446,7 @@
   function head(T) {
     const opts = [0, -1, -2].map(o => { const M = mon(now.getFullYear(), now.getMonth() + 1 + o); return `<option value="${o}" ${o === st.off ? 'selected' : ''}>${M.label}${o === 0 ? ' (이번 달)' : ''}</option>`; }).join('');
     const sub = data && data.T.key === T.key
-      ? `${data.isCur ? `1~${data.D}일` : '한 달 전체'} · ${won(data.rows.length)}줄 · ${atTxt(data.at)} 조회 · ${data.verify.ok ? '<span class="tag grn">서버 합계와 일치</span>' : '<span class="tag red">서버 합계와 다름</span>'}${st.loading ? ' <span class="tag pur">최신으로 바꾸는 중…</span>' : ''}${st.bgErr ? ` <span class="tag red" title="${esc(st.bgErr)}">자동 갱신 실패 — 로그인 확인 후 새로고침</span>` : ''} <span class="mini">· 0시·12시 자동 갱신</span>`
+      ? `${data.isCur ? `1~${data.D}일` : '한 달 전체'} · ${won(data.rows.length)}줄 · ${atTxt(data.at)} 조회 · ${data.verify.ok ? '<span class="tag grn">서버 합계와 일치</span>' : '<span class="tag red">서버 합계와 다름</span>'}${st.loading ? ' <span class="tag pur">최신으로 바꾸는 중…</span>' : ''}${st.bgErr ? ` <span class="tag red" title="${esc(st.bgErr)}">자동 갱신 실패 — 로그인 확인 후 새로고침</span>` : ''} <span class="mini">· ${AUTO_TXT} 자동 갱신</span>`
       : '불러오는 중';
     let pfSel = '';
     if (data && data.T.key === T.key) {

@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   if (location.host !== 'erp.vwautoplatz.co.kr') { alert('아마란스10(erp.vwautoplatz.co.kr) 화면에서 눌러 주세요.'); return; }
-  const VER = '20261207-135344'; // build.py가 빌드 시각을 넣는다
+  const VER = '20261207-140259'; // build.py가 빌드 시각을 넣는다
   if (window.__a10dash) {
     if (window.__a10dash.ver === VER) { window.__a10dash.show(); return; }
     if (window.__a10dash.destroy) window.__a10dash.destroy();
@@ -143,7 +143,7 @@
   const store = (() => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { return {}; } })();
   store.ok = store.ok || {};
   const save = () => localStorage.setItem(LS, JSON.stringify(store));
-  const st = { off: now.getDate() <= 10 ? -1 : 0, tab: store.tab || 'fixed', loading: false, cmpAll: false, q: '', pf: store.pf || '', tlQ: '' };
+  const st = { off: now.getDate() <= 10 ? -1 : 0, tab: store.tab || 'fixed', loading: false, cmpAll: false, q: '', pf: store.pf || '', tlQ: '', page: store.page || 'home' };
   if (st.tab === 'ar') st.tab = 'tl'; // 예전 미수금 탭을 보던 PC
   const inS = p => {
     if (!st.pf) return true;
@@ -170,6 +170,15 @@
   button{border:0;border-radius:10px;padding:7px 12px;background:#ece9fd;color:#4b3fc4;cursor:pointer}
   button:hover{background:#e0dbfc} button.pri{background:${P};color:#fff} button.x{background:transparent;font-size:18px;color:#77748f} .empty{padding:40px;text-align:center;color:#77748f} th.srt{cursor:pointer;user-select:none} th.srt:hover{color:${P}}
   button:disabled{opacity:.45;cursor:default}
+  .nav{display:flex;gap:3px;background:#ece9fd;border-radius:12px;padding:3px}.nav button{background:transparent;padding:6px 14px;color:#6b64a8}.nav button.on{background:#fff;color:#4b3fc4;font-weight:700;box-shadow:0 1px 4px rgba(80,60,180,.15)}
+  .hero{display:flex;gap:14px;margin:6px 0 14px;flex-wrap:wrap}.hero .hl{flex:1;min-width:360px;background:linear-gradient(135deg,#7c6cf6,#a99cff);color:#fff;border-radius:16px;padding:18px 22px}
+  .hero .hl .big{font-size:20px;font-weight:700;margin:6px 0 4px}.hero .hl .mini{color:#ebe8ff}.hero .qs{width:460px;background:#fff;border-radius:16px;padding:14px 18px}
+  .qs .t{font-weight:700;margin-bottom:8px}.qs .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.qs .chips button{padding:4px 10px;font-size:12px;border-radius:999px}
+  .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
+  .panels{display:grid;grid-template-columns:1fr 1fr;gap:12px}.pnl{background:#fff;border-radius:14px;padding:12px 16px}
+  .pnl h3{font-size:14px;margin:0 0 6px;display:flex;align-items:center;gap:8px}.pnl .more{margin-left:auto;color:${P};font-size:12px;cursor:pointer;font-weight:600}
+  .pnl .row{display:flex;gap:10px;padding:7px 4px;border-top:1px solid #f1eff8;cursor:pointer;align-items:center}.pnl .row:hover{background:#faf9ff}.pnl .row .f{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .bar2{height:8px;border-radius:5px;background:#e9e6fb;flex:0 0 120px;position:relative}.bar2 i{position:absolute;top:0;bottom:0;border-radius:5px}
   .cards{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;padding:6px 22px 12px}
   .card{background:#fff;border-radius:14px;padding:12px 16px;cursor:pointer;border:2px solid transparent}
   .card.on{border-color:${P}} .card .t{color:#77748f;font-size:12px} .card .v{font-size:24px;font-weight:700;margin-top:4px} .card .s{color:#9a97b0;font-size:11.5px;margin-top:2px}
@@ -417,13 +426,13 @@
       ? `${data.isCur ? `1~${data.D}일` : '한 달 전체'} · ${won(data.rows.length)}줄 · ${atTxt(data.at)} 조회 · ${data.verify.ok ? '<span class="tag grn">서버 합계와 일치</span>' : '<span class="tag red">서버 합계와 다름</span>'}${st.loading ? ' <span class="tag pur">최신으로 바꾸는 중…</span>' : ''}${st.bgErr ? ` <span class="tag red" title="${esc(st.bgErr)}">자동 갱신 실패 — 로그인 확인 후 새로고침</span>` : ''} <span class="mini">· ${AUTO_TXT} 자동 갱신</span>`
       : '불러오는 중';
     let pfSel = '';
-    if (data && data.T.key === T.key) {
+    if (data && data.T.key === T.key && st.page === 'jp') {
       const ps = Object.entries(data.pname).map(([p, pn]) => ({ p, pn, g: grpOf(p, pn) }));
       const G = ['영업', '정비', '중고차', '본사·기타'].filter(g => ps.some(x => x.g === g));
       const o = (v, t) => `<option value="${esc(v)}" ${st.pf === v ? 'selected' : ''}>${esc(t)}</option>`;
       pfSel = `<select id="pf" class="${st.pf ? 'on' : ''}">${o('', '전체 프로젝트')}${G.map(g => `<optgroup label="${g}">${o('g:' + g, `${g} 전체`)}${ps.filter(x => x.g === g).sort((a, b) => (a.p || 'zz').localeCompare(b.p || 'zz')).map(x => o('p:' + x.p, `${x.pn}${x.p ? ' ' + x.p : ''}`)).join('')}</optgroup>`).join('')}</select>`;
     }
-    return `<header><h1><b>아마란스</b> 현황판</h1><select id="mon">${opts}</select>${pfSel}<span class="sub">${sub}</span><span class="sp"></span>
+    return `<header><h1><b>아마란스</b> 현황판</h1><div class="nav"><button data-pg="home" class="${st.page === 'home' ? 'on' : ''}">🏠 홈</button><button data-pg="jp" class="${st.page === 'jp' ? 'on' : ''}">📋 전표현황판</button></div><select id="mon">${opts}</select>${pfSel}<span class="sub">${sub}</span><span class="sp"></span>
       <button id="re" ${st.loading ? 'disabled' : ''}>새로고침</button><button id="reall" title="저장된 지난 달 요약까지 다시 받아요" ${st.loading ? 'disabled' : ''}>전체 다시 받기</button><button class="x" id="cl" title="닫기 (Esc)">✕</button></header>`;
   }
   const atTxt = d => { const t = d.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }); return d.toDateString() === new Date().toDateString() ? t : `${d.getMonth() + 1}/${d.getDate()} ${t}`; };
@@ -434,7 +443,9 @@
     if ($('pf')) $('pf').onchange = e => { st.pf = e.target.value; store.pf = st.pf; save(); render(); };
     $('re').onclick = () => !st.loading && load();
     $('reall').onclick = () => !st.loading && load(true);
+    root.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => { closeDrawer(); goPage(b.dataset.pg); });
   }
+  function goPage(pg, tab) { st.page = pg; store.page = pg; if (tab) { st.tab = tab; store.tab = tab; } save(); if (data) render(); else root.querySelectorAll('[data-pg]').forEach(b => b.classList.toggle('on', b.dataset.pg === pg)); }
   function cards() {
     const d = data;
     const fx = d.fixed.filter(f => inS(f.last.p)), is = d.issues.filter(issIn), pl = d.pl.filter(x => inS(x.p));
@@ -454,6 +465,13 @@
   }
   function render() {
     if (!data) return;
+    if (st.page === 'home') {
+      const ks = root.querySelector('.box > .main') ? root.querySelector('.box > .main').scrollTop : 0;
+      box.innerHTML = head(data.T) + `<div class="main">${vHome()}</div>`;
+      bindHead(); bindHome();
+      const m = root.querySelector('.box > .main'); if (m && st.keep) m.scrollTop = ks; st.keep = false;
+      return;
+    }
     let body = '';
     if (st.tab === 'fixed') body = vFixed(); else if (st.tab === 'iss') body = vIss(); else if (st.tab === 'cmp') body = vCmp(); else if (st.tab === 'tl') body = vTl(); else body = vPl();
     const keepScroll = root.querySelector('.box > .main') ? root.querySelector('.box > .main').scrollTop : 0;
@@ -595,6 +613,63 @@
       `<div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px">${chart('매출 누적', cum(c, d.D), cum(q, d.H[0].days))}${chart('경상이익 누적', cumO(c, d.D), cumO(q, d.H[0].days))}</div>
       <table><tr><th>구분</th><th>계정</th><th class="n">금액</th></tr>${accts.map(([a, o]) => `<tr class="click" data-pa="${esc(a)}"><td><span class="tag gry">${kn[o.k]}</span></td><td>${esc(o.an)} <span class="mini">${esc(a)}</span></td><td class="n">${won(o.v)}</td></tr>`).join('')}</table>`);
     el.querySelectorAll('[data-pa]').forEach(r => r.onclick = () => drawRows(`${x.pn} · ${byAcct[r.dataset.pa].an}`, d.rows.filter(y => y.p === p && y.a === r.dataset.pa)));
+  }
+
+  const FAV = [['2590001', '선수금(차량대)'], ['1200001', '미수금(일반)'], ['1080000', '외상매출금'], ['2510000', '외상매입금'], ['2530000', '미지급금']];
+  function vHome() {
+    const d = data, sv = st.pf; st.pf = '';
+    try {
+      const miss = d.fixed.filter(f => f.state === 'miss'), chg = d.fixed.filter(f => f.state === 'chg');
+      const iss = d.issues.filter(i => !store.ok[i.id] && i.lv !== 'gry');
+      const big = cmpFor().filter(c => c.pl && Math.abs(c.diff) >= 5e6 && Math.abs(pct(c.cv, c.pv)) >= 30).sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
+      const ord = d.pl.reduce((s, x) => s + x.ord, 0), pord = d.pl.reduce((s, x) => s + x.pord, 0);
+      const n = miss.length + iss.length + big.length;
+      const day = now.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' });
+      const per = d.isCur ? `${d.T.m}월 1~${d.D}일` : `${d.T.label} 전체`;
+      const T = (tab, t, v, cl, s) => `<div class="card" data-jt="${tab}"><div class="t">${t}</div><div class="v ${cl}">${v}</div><div class="s">${s}</div></div>`;
+      const more = tab => `<span class="more" data-jt="${tab}">전체 보기 →</span>`;
+      const none = t => `<div class="row" style="cursor:default"><span class="dim">${t}</span></div>`;
+      const fxRows = [...miss, ...chg].slice(0, 6).map(f => `<div class="row" data-jt="fixed"><span class="tag ${f.state === 'miss' ? 'red' : 'amb'}">${f.state === 'miss' ? '빠짐' : '금액 변동'}</span>
+        <span class="f">${esc(f.last.pn || '(없음)')} · ${esc(f.last.an)} · ${esc(f.last.tn)}</span><span class="n">${f.state === 'miss' ? `${won(f.arr[0].amt)} <span class="mini">보통 ${f.exp}일</span>` : sgn(f.diff)}</span></div>`).join('') || none('빠진 고정비가 없어요 👍');
+      const isRows = iss.slice(0, 6).map(i => { const x = i.ls[0]; return `<div class="row" data-jt="iss"><span class="tag ${i.lv === 'red' ? 'red' : 'amb'}">${esc(i.kind)}</span>
+        <span class="f">${x.dt.slice(4, 6)}/${x.dt.slice(6)} · ${esc(x.an)} · ${esc(x.tn)}</span><span class="n">${won(x.m)}</span></div>`; }).join('') || none('확인할 이상 전표가 없어요 👍');
+      const cmRows = big.slice(0, 6).map(c => `<div class="row" data-ja="${esc(c.a)}"><span class="f">${esc(c.an)} <span class="mini">${esc(c.a)}</span></span><span class="n">${sgn(c.diff)} <span class="mini">${pctTxt(pct(c.cv, c.pv))}</span></span></div>`).join('') || none('크게 변한 손익 계정이 없어요');
+      const sales = d.pl.filter(x => x.grp === '영업'), mx = Math.max(1, ...sales.map(x => Math.abs(x.ord)));
+      const plRows = sales.map(x => `<div class="row" data-jp="${esc(x.p)}"><span class="f">${esc(x.pn)}</span>
+        <span class="bar2"><i style="left:0;width:${(Math.abs(x.ord) / mx * 100).toFixed(1)}%;background:${x.ord < 0 ? '#ef8fa8' : P}"></i></span><span class="n" style="width:120px;text-align:right">${col(x.ord)}</span></div>`).join('') || none('영업 지점 손익이 없어요');
+      const g = k => d.pl.filter(x => x.grp === k).reduce((s, x) => s + x.ord, 0);
+      return `<div class="hero"><div class="hl"><div>안녕하세요 👋 ${esc(day)}</div>
+          <div class="big">${per} 기준, 확인할 것이 ${n}건 있어요</div>
+          <div class="mini">빠진 고정비 ${miss.length} · 이상 전표 ${iss.length} · 크게 변한 계정 ${big.length} &nbsp;|&nbsp; ${atTxt(d.at)} 조회 · ${AUTO_TXT} 자동 갱신 · ${d.verify.ok ? '서버 합계와 일치' : '⚠ 서버 합계와 다름'}</div></div>
+        <div class="qs"><div class="t">🔎 거래처원장 바로 찾기</div>
+          <div style="display:flex;gap:6px"><input id="hq" list="hacs" placeholder="계정과목 코드나 이름 (예: 선수금, 1200001)" style="flex:1"><datalist id="hacs">${acctList().map(([a, nm]) => `<option value="${esc(a)} ${esc(nm)}">`).join('')}</datalist><button id="hgo" class="pri">조회</button></div>
+          <div class="mini" id="hmsg" style="margin-top:4px"></div>
+          <div class="chips">${FAV.map(([a, nm]) => `<button data-fav="${a}">${esc(nm)}</button>`).join('')}</div></div></div>
+      <div class="tiles">
+        ${T('fixed', '빠진 월 고정비', miss.length, miss.length ? 'warn' : 'ok', `금액 변동 ${chg.length}건`)}
+        ${T('iss', '확인할 이상 전표', iss.length, iss.length ? 'warn' : 'ok', '차대 불일치·중복·프로젝트 빠짐')}
+        ${T('cmp', '전월보다 크게 변한 계정', big.length, big.length ? 'warn' : '', '손익 계정, 500만원·30% 이상')}
+        ${T('pl', '경상이익 (회사 전체)', won(ord), ord < 0 ? 'warn' : ord > 0 ? 'ok' : '', `영업 ${won(g('영업'))} · 정비 ${won(g('정비'))} · 전월 ${won(pord)}`)}
+      </div>
+      <div class="panels">
+        <div class="pnl"><h3>📌 빠진·바뀐 고정비 ${more('fixed')}</h3>${fxRows}</div>
+        <div class="pnl"><h3>⚠️ 확인할 이상 전표 ${more('iss')}</h3>${isRows}</div>
+        <div class="pnl"><h3>📈 전월보다 크게 변한 계정 ${more('cmp')}</h3>${cmRows}</div>
+        <div class="pnl"><h3>🏢 영업 지점 경상이익 <span class="mini">${per}</span> ${more('pl')}</h3>${plRows}</div>
+      </div>
+      <div class="mini" style="margin-top:12px">홈은 지점 선택과 관계없이 회사 전체 기준이에요. 자세한 내용과 지점별 보기는 📋 전표현황판에서 볼 수 있어요.</div>`;
+    } finally { st.pf = sv; }
+  }
+  function bindHome() {
+    const runAc = ac => { st.pf = ''; store.pf = ''; store.tlAc = ac; tlRun(ac); goPage('jp', 'tl'); };
+    const q = root.getElementById('hq');
+    const go1 = () => { const ac = findAcct(q.value); if (!ac) { root.getElementById('hmsg').textContent = '그런 계정을 못 찾았어요. 7자리 코드로 넣어 보세요.'; return; } runAc(ac); };
+    root.getElementById('hgo').onclick = go1;
+    q.onkeydown = e => { if (e.key === 'Enter') { e.stopPropagation(); go1(); } };
+    root.querySelectorAll('[data-fav]').forEach(b => b.onclick = () => runAc(b.dataset.fav));
+    root.querySelectorAll('[data-jt]').forEach(el => el.onclick = e => { e.stopPropagation(); st.pf = ''; store.pf = ''; goPage('jp', el.dataset.jt); });
+    root.querySelectorAll('[data-ja]').forEach(el => el.onclick = () => { st.pf = ''; drawAcct(el.dataset.ja); });
+    root.querySelectorAll('[data-jp]').forEach(el => el.onclick = () => drawPjt(el.dataset.jp));
   }
 
   function acctList() {

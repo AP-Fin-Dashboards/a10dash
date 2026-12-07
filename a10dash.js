@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   if (location.host !== 'erp.vwautoplatz.co.kr') { alert('아마란스10(erp.vwautoplatz.co.kr) 화면에서 눌러 주세요.'); return; }
-  const VER = '20261207-142221'; // build.py가 빌드 시각을 넣는다
+  const VER = '20261207-142754'; // build.py가 빌드 시각을 넣는다
   if (window.__a10dash) {
     if (window.__a10dash.ver === VER) { window.__a10dash.show(); return; }
     if (window.__a10dash.destroy) window.__a10dash.destroy();
@@ -691,14 +691,18 @@
     const yk = ytd && ytd.key === d.T.key ? ytd : null, got = yk ? Object.keys(yk.m).length : 0, need = Math.max(0, d.T.m - 4), full = got >= need;
     const Y = plFin({ rev: 0, cogs: 0, sga: 0, non: 0 });
     if (full) { for (const o of [...Object.values(yk ? yk.m : {}), ...ms]) for (const k of ['rev', 'cogs', 'sga', 'non']) Y[k] += o[k]; plFin(Y); }
-    const W = 640, Hh = 130, top = 20, bot = 20, mx = Math.max(1, ...ms.map(m => Math.abs(m.ord))), hasNeg = ms.some(m => m.ord < 0), hasPos = ms.some(m => m.ord > 0);
+    const bs = [...ms.map(m => ({ v: m.ord, lb: `${m.M.m}월`, part: m.part })), { v: full ? Y.ord : 0, lb: `${d.T.y}년 누계`, ytd: true, wait: !full }];
+    const W = 640, Hh = 160, top = 20, bot = 34, mx = Math.max(1, ...bs.map(b => Math.abs(b.v))), hasNeg = bs.some(b => b.v < 0), hasPos = bs.some(b => b.v > 0);
     const zero = hasNeg && hasPos ? top + (Hh - top - bot) / 2 : hasNeg ? top : Hh - bot, span = hasNeg && hasPos ? (Hh - top - bot) / 2 : Hh - top - bot;
-    const bw = 56, gap = W / ms.length;
-    const bars = ms.map((m, i) => { const h = Math.abs(m.ord) / mx * span, x = gap * i + gap / 2 - bw / 2, y = m.ord >= 0 ? zero - h : zero;
-      const ly = m.ord >= 0 ? y - 5 : y + h + 13;
-      return `<rect x="${x}" y="${y}" width="${bw}" height="${Math.max(h, 1)}" rx="6" fill="${m.ord < 0 ? '#ef8fa8' : P}" opacity="${m.part ? .55 : 1}"/>
-        <text x="${x + bw / 2}" y="${ly}" font-size="11" text-anchor="middle" fill="#5d5a78">${(m.ord / 1e6).toFixed(0)}백만</text>`; }).join('');
-    const svg = `<svg viewBox="0 0 ${W} ${Hh}" width="100%" style="display:block;max-height:190px"><line x1="0" x2="${W}" y1="${zero}" y2="${zero}" stroke="#e3e0f3"/>${bars}</svg>`;
+    const bw = 56, gap = W / bs.length;
+    const bars = bs.map((b, i) => { const cx = gap * i + gap / 2, h = Math.abs(b.v) / mx * span, x = cx - bw / 2, y = b.v >= 0 ? zero - h : zero;
+      const ly = b.v >= 0 ? y - 5 : y + h + 13;
+      const fill = b.ytd ? (b.v < 0 ? '#c23a5e' : '#4b3fc4') : (b.v < 0 ? '#ef8fa8' : P);
+      const bar = b.wait ? `<text x="${cx}" y="${zero - 5}" font-size="11" text-anchor="middle" fill="#9a97b0">받는 중…</text>`
+        : `<rect x="${x}" y="${y}" width="${bw}" height="${Math.max(h, 1)}" rx="6" fill="${fill}" opacity="${b.part ? .55 : 1}"/><text x="${cx}" y="${ly}" font-size="11" text-anchor="middle" fill="#5d5a78"${b.ytd ? ' font-weight="700"' : ''}>${(b.v / 1e6).toFixed(0)}백만</text>`;
+      return `${b.ytd ? `<line x1="${gap * i}" x2="${gap * i}" y1="${top - 10}" y2="${Hh - 18}" stroke="#e3e0f3" stroke-dasharray="4 4"/>` : ''}${bar}
+        <text x="${cx}" y="${Hh - 6}" font-size="11.5" text-anchor="middle" fill="${b.ytd ? '#4b3fc4' : '#77748f'}"${b.ytd ? ' font-weight="700"' : ''}>${b.lb}</text>`; }).join('');
+    const svg = `<svg viewBox="0 0 ${W} ${Hh}" width="100%" style="display:block;max-height:220px"><line x1="0" x2="${W}" y1="${zero}" y2="${zero}" stroke="#e3e0f3"/>${bars}</svg>`;
     const yc = k => full ? (k === 'ord' ? `<b>${col(Y[k])}</b>` : won(Y[k])) : `<span class="dim">${yk && yk.err ? '실패' : '…'}</span>`;
     const r = (t, k, b) => `<tr${b ? ' class="tot"' : ''}><td>${t}</td>${ms.map(m => `<td class="n">${b ? col(m[k]) : won(m[k])}</td>`).join('')}<td class="n" style="background:#f6f4ff">${yc(k)}</td></tr>`;
     const yh = `${d.T.y}년 누계 <span class="mini">1~${d.T.m}월${d.isCur ? ` ${d.D}일` : ''}</span>`;
@@ -711,6 +715,30 @@
     const ws = q.toLowerCase().split(/\s+/).filter(Boolean), num = /^[\d,]+$/.test(q.trim()) ? Number(q.replace(/,/g, '')) : null;
     return data.rows.filter(x => (num != null && x.m === num) || ws.every(w => `${x.r} ${x.tn} ${x.t} ${x.an} ${x.a} ${x.pn} ${x.n} ${x.k}`.toLowerCase().includes(w)));
   }
+
+  function drawSearch(v, all) {
+    const cnt = {}, pn = {};
+    for (const x of all) { cnt[x.p] = (cnt[x.p] || 0) + 1; pn[x.p] = x.pn; }
+    const ps = Object.keys(cnt).map(p => ({ p, pn: pn[p] || '(프로젝트 없음)', g: grpOf(p, pn[p]) }));
+    const G = ['영업', '정비', '중고차', '본사·기타'].filter(g => ps.some(x => x.g === g));
+    const gc = g => ps.filter(x => x.g === g).reduce((s, x) => s + cnt[x.p], 0);
+    const opts = `<option value="">전체 프로젝트 (${won(all.length)}줄)</option>` + G.map(g => `<optgroup label="${g}"><option value="g:${g}">${g} 전체 (${won(gc(g))}줄)</option>${ps.filter(x => x.g === g).sort((a, b) => (a.p || 'zz').localeCompare(b.p || 'zz')).map(x => `<option value="p:${esc(x.p)}">${esc(x.pn)}${x.p ? ' ' + esc(x.p) : ''} (${won(cnt[x.p])}줄)</option>`).join('')}</optgroup>`).join('');
+    const el = drawer(`전표 검색 '${esc(v)}' <span class="sub">${data.T.m}월${data.isCur ? ` 1~${data.D}일` : ''}</span>`,
+      `<div class="bar"><select id="spf">${opts}</select><span class="mini" id="scnt"></span><span class="sp"></span><button id="scsv">이 결과 CSV로 저장</button></div><div id="sres"></div>`);
+    let cur = all;
+    const show = () => {
+      const f = el.querySelector('#spf').value;
+      cur = all.filter(x => !f || (f.startsWith('g:') ? grpOf(x.p, x.pn) === f.slice(2) : x.p === f.slice(2))).sort((a, b) => b.m - a.m);
+      const dr = cur.filter(x => x.dr).reduce((s, x) => s + x.m, 0), cr = cur.filter(x => !x.dr).reduce((s, x) => s + x.m, 0);
+      el.querySelector('#spf').classList.toggle('on', !!f);
+      el.querySelector('#scnt').innerHTML = `${won(cur.length)}줄 · 차변 ${won(dr)} · 대변 ${won(cr)}`;
+      el.querySelector('#sres').innerHTML = rowsTable(cur);
+    };
+    el.querySelector('#spf').onchange = show;
+    el.querySelector('#scsv').onclick = () => downloadCsv([['날짜', '승인번호', '프로젝트코드', '프로젝트', '계정코드', '계정', '거래처코드', '거래처', '차변', '대변', '적요', '작성자'],
+      ...cur.map(x => [x.dt, x.n, x.p, x.pn, x.a, x.an, x.t, x.tn, x.dr ? x.m : '', x.dr ? '' : x.m, x.r, x.k])], `아마란스현황판_${data.T.key}_전표검색_${v}.csv`);
+    show();
+  }
   function bindHome() {
     const runAc = ac => { st.pf = ''; store.pf = ''; store.tlAc = ac; tlRun(ac); goPage('jp', 'tl'); };
     const q = root.getElementById('hq');
@@ -721,7 +749,7 @@
     const jq = root.getElementById('jq');
     const js = () => { const v = jq.value.trim(); if (!v) return; const ls = searchRows(v);
       if (!ls.length) { root.getElementById('jmsg').textContent = `'${v}'이(가) 들어간 전표가 없어요`; return; }
-      drawRows(`전표 검색 '${v}' · ${data.T.m}월`, ls); };
+      drawSearch(v, ls); };
     root.getElementById('jgo').onclick = js;
     jq.onkeydown = e => { if (e.key === 'Enter') { e.stopPropagation(); js(); } };
     root.querySelectorAll('[data-jt]').forEach(el => el.onclick = e => { e.stopPropagation(); st.pf = ''; store.pf = ''; goPage('jp', el.dataset.jt); });

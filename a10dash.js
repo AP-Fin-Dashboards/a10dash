@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   if (location.host !== 'erp.vwautoplatz.co.kr') { alert('아마란스10(erp.vwautoplatz.co.kr) 화면에서 눌러 주세요.'); return; }
-  const VER = '20261207-134113'; // build.py가 빌드 시각을 넣는다
+  const VER = '20261207-134935'; // build.py가 빌드 시각을 넣는다
   if (window.__a10dash) {
     if (window.__a10dash.ver === VER) { window.__a10dash.show(); return; }
     if (window.__a10dash.destroy) window.__a10dash.destroy();
@@ -54,29 +54,28 @@
     }
     return out;
   }
-  const AR = [['1080000', '외상매출금'], ['1200001', '미수금(일반)'], ['1200002', '미수금(카드-차량대)'], ['1200003', '미수금(카드-정비)']];
-  async function arBalance(dt) {
-    const g = await call('/financial/common/getGisuDataMonthly', { frDt: dt.slice(0, 6) }, 'ACC3020');
-    const accts = AR.map(a => a[0]);
-    const d = await call('/financial/ACC3020/00a00001', {
-      vDivCdStr: CFG.divCds, vGisu: g.gisu, vFdate: `${g.frDt}01`, vSubTy: 1, vAcctCdStr: accts.join('|') + '|',
-      vIsAllTrCd: '0', vTrCdStr: '', vFillDt: dt, acctInfo: accts, vTrFg: '1', vPCoCd: CFG.coCd, coCd: CFG.coCd,
-    }, 'ACC3020');
-    return d.map(x => ({ t: x.trCd, tn: x.attrNm || '', am: AR.map((_, i) => Number(x['acctAm' + (i + 1)] || 0)), tot: Number(x.acctAm0 || 0) }));
+  const gisuOf = async dt => { const g = await call('/financial/common/getGisuDataMonthly', { frDt: dt.slice(0, 6) }, 'ACC3010'); return { gisu: g.gisu, fs: `${g.frDt}01` }; };
+  async function tlAcct(ac, from, to) {
+    const g = await gisuOf(to);
+    const h = await call('/financial/acc3010/getGridHeaderTab1', {
+      vDivCds: CFG.divCds, vGisu: g.gisu, vDtFrom: g.fs, vPrtFg: '2', vAcctCdFrom: '', vAcctCdTo: '', vAcctCds: ac + '|', isAllTrCd: '0', vTrCds: '',
+      vFillDtFrom: from, vFillDtTo: to, vTrgrpCds: '', vAcctDispFg: '2', vEmpCd: '', nocodeOpt: '3', vPCoCd: CFG.coCd, coCd: CFG.coCd,
+    }, 'ACC3010');
+    return h && h[0] ? { ac: h[0].acctCd, an: h[0].acctNm, fg: h[0].drcrFg || '1', ctrl: h[0].trCtrlNm || '' } : null;
   }
-  async function arByPjt(ac, from, to) {
-    const b = { tabIdx: '0', divCds: CFG.divCds, fillDtFrom: from, fillDtTo: to, chFg: '2', acctCd: ac, prtTy: '1', restTy: '', isAllTrCd01: '' };
-    for (let i = 1; i <= 15; i++) { const k = pad(i), v = i === 1 ? ['A1', '거래처'] : i === 2 ? ['D1', '프로젝트'] : ['', ''];
-      Object.assign(b, { ['ty' + k]: v[0], ['nm' + k]: v[1], ['typeFg' + k]: v[0] ? 'CD' : '', ['cds' + k]: '' }); }
-    const d = await call('/financial/acc4030/getGridList', b, 'ACC4030');
-    return d.map(x => { const p = String(x.ty02CtdCd || '').trim(); return { t: x.ty01CtdCd, tn: x.ty01CtdNm || '', p: p === 'NOCODE' ? '' : p, pn: p === 'NOCODE' ? '' : (x.ty02CtdNm || ''), g: Number(x.gAcctAm || 0), r: Number(x.rAcctAm || 0) }; });
+  async function tlBalance(A, from, to) {
+    const g = await gisuOf(to);
+    const d = await call('/financial/acc3010/getGridDetailTab1', {
+      vDivCds: CFG.divCds, vGisu: g.gisu, vDtFrom: g.fs, vPrtFg: '2', vAcctCds: A.ac + '|', isAllTrCd: '0', vTrCds: '', vTDrcrFg: A.fg,
+      vFillDtFrom: from < g.fs ? g.fs : from, vFillDtTo: to, vTrgrpCds: '', vZeroView: '0', vRmkDcFg: '0', tab: '1', nocodeOpt: '3', isFirstMonth: '0', vPCoCd: CFG.coCd, coCd: CFG.coCd,
+    }, 'ACC3010');
+    return d.map(x => ({ t: x.trCd || '', tn: x.trNm || '', reg: x.regNb || '', prev: Number(x.acctAmPrev || 0), inc: Number(x.acctAmDr || 0), dec: Number(x.acctAmCr || 0), rest: Number(x.acctAmRest || 0) }));
   }
-  async function arLedger(t, ac, from, to) {
-    const g = await call('/financial/common/getGisuDataMonthly', { frDt: to.slice(0, 6) }, 'ACC3020');
-    const fs = `${g.frDt}01`, f = from < fs ? fs : from;
+  async function tlLedger(t, A, from, to) {
+    const g = await gisuOf(to);
     return call('/financial/acc3010/getGridDetailTab2', {
-      vDivCds: CFG.divCds, vGisu: g.gisu, vDtFrom: fs, vPrtFg: '2', vAcctCds: ac + '|', isAllTrCd: '0', vTrCds: t + '|', vTDrcrFg: '1',
-      vFillDtFrom: f, vFillDtTo: to, vTrgrpCds: '', vZeroView: '0', vRmkDcFg: '0', tab: '2', nocodeOpt: '3', isFirstMonth: '1', vPCoCd: CFG.coCd, coCd: CFG.coCd,
+      vDivCds: CFG.divCds, vGisu: g.gisu, vDtFrom: g.fs, vPrtFg: '2', vAcctCds: A.ac + '|', isAllTrCd: '0', vTrCds: t + '|', vTDrcrFg: A.fg,
+      vFillDtFrom: from < g.fs ? g.fs : from, vFillDtTo: to, vTrgrpCds: '', vZeroView: '0', vRmkDcFg: '0', tab: '2', nocodeOpt: '3', isFirstMonth: '1', vPCoCd: CFG.coCd, coCd: CFG.coCd,
     }, 'ACC3010');
   }
   async function serverTotals(from, to) {
@@ -144,7 +143,8 @@
   const store = (() => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { return {}; } })();
   store.ok = store.ok || {};
   const save = () => localStorage.setItem(LS, JSON.stringify(store));
-  const st = { off: now.getDate() <= 10 ? -1 : 0, tab: store.tab || 'fixed', loading: false, cmpAll: false, q: '', pf: store.pf || '', arAc: store.arAc != null ? store.arAc : -1 };
+  const st = { off: now.getDate() <= 10 ? -1 : 0, tab: store.tab || 'fixed', loading: false, cmpAll: false, q: '', pf: store.pf || '', tlQ: '' };
+  if (st.tab === 'ar') st.tab = 'tl'; // 예전 미수금 탭을 보던 PC
   const inS = p => {
     if (!st.pf) return true;
     if (st.pf.startsWith('p:')) return p === st.pf.slice(2);
@@ -168,7 +168,7 @@
   select,input{border:1px solid #dcd8f3;border-radius:10px;padding:6px 10px;background:#fff}
   select.on{border-color:${P};background:#ece9fd;color:#4b3fc4;font-weight:600}
   button{border:0;border-radius:10px;padding:7px 12px;background:#ece9fd;color:#4b3fc4;cursor:pointer}
-  button:hover{background:#e0dbfc} button.pri{background:${P};color:#fff} button.x{background:transparent;font-size:18px;color:#77748f}
+  button:hover{background:#e0dbfc} button.pri{background:${P};color:#fff} button.x{background:transparent;font-size:18px;color:#77748f} .empty{padding:40px;text-align:center;color:#77748f}
   button:disabled{opacity:.45;cursor:default}
   .cards{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;padding:6px 22px 12px}
   .card{background:#fff;border-radius:14px;padding:12px 16px;cursor:pointer;border:2px solid transparent}
@@ -229,11 +229,13 @@
   window.__a10dash = { show, ver: VER, destroy: () => { clearInterval(timer); document.removeEventListener('keydown', onKey); host.remove(); } };
 
   let data = null;
-  const LAST_V = 1;
-  const keepLast = d => idb.set('last', { v: LAST_V, off: st.off, T: d.T, isCur: d.isCur, D: d.D, H: d.H, rows: d.rows, aggH: d.aggH, from: d.from, to: d.to, verify: d.verify, at: d.at, ar: d.ar }).catch(() => {});
+  let tl = null; // 거래처원장 탭 결과 { ac, A, rows, err, loading, key }
+  const LAST_V = 2;
+  const keepLast = d => idb.set('last', { v: LAST_V, off: st.off, T: d.T, isCur: d.isCur, D: d.D, H: d.H, rows: d.rows, aggH: d.aggH, from: d.from, to: d.to, verify: d.verify, at: d.at }).catch(() => {});
   function setData(raw) {
     data = { ...raw, agg: aggregate(raw.rows) };
-    analyze(); analyzePl(); analyzeAr();
+    tl = null; // 거래처원장 결과는 새 데이터 기준으로 다시 조회
+    analyze(); analyzePl();
   }
   function paint() {
     if (root.querySelector('.drawer')) { st.pend = true; return; }
@@ -260,12 +262,6 @@
       prog(`${T.label} 전표 받는 중…`, 0.05);
       const rows = await journal(from, to, n => prog(`${T.label} 전표 받는 중… ${won(n)}줄`, 0.05 + Math.min(0.5, n / 60000)));
       const sv = await serverTotals(from, to);
-      prog('미수금 잔액 받는 중…', 0.52);
-      let ar;
-      const pEnd = `${H[0].key}${pad(H[0].days)}`;
-      try { const [cur, prev, ...bp] = await Promise.all([arBalance(to), arBalance(pEnd), ...AR.map(a => arByPjt(a[0], from, to)), ...AR.map(a => arByPjt(a[0], `${H[0].key}01`, pEnd))]);
-        ar = { cur, prev, byP: bp.slice(0, AR.length), byPp: bp.slice(AR.length), asOf: to, pEnd }; }
-      catch (e) { ar = { err: String(e.message || e) }; }
       const dr = rows.filter(x => x.dr).reduce((s, x) => s + x.m, 0), cr = rows.filter(x => !x.dr).reduce((s, x) => s + x.m, 0);
       steps.push(`${T.label} ${won(rows.length)}줄 받음`);
       const aggH = [];
@@ -281,7 +277,7 @@
         } else steps.push(`${M.label} 저장된 요약 사용 (${c.fetched.slice(4, 6)}/${c.fetched.slice(6)} 받음)`);
         aggH.push(c);
       }
-      setData({ T, isCur, D, H, rows, aggH, from, to, verify: { dr, cr, sdr: sv.dr, scr: sv.cr, ok: dr === sv.dr && cr === sv.cr }, at: new Date(), ar });
+      setData({ T, isCur, D, H, rows, aggH, from, to, verify: { dr, cr, sdr: sv.dr, scr: sv.cr, ok: dr === sv.dr && cr === sv.cr }, at: new Date() });
       keepLast(data);
       st.loading = false;
       if (bg) paint(); else render();
@@ -413,34 +409,6 @@
     pl.sort((a, b) => go[a.grp] - go[b.grp] || (a.p || 'zz').localeCompare(b.p || 'zz'));
     data.pl = pl;
   }
-  function analyzeAr() {
-    const A = data.ar; data.arRows = []; data.arChk = null;
-    if (!A || A.err) return;
-    const m = new Map(), z = () => AR.map(() => 0);
-    const put = (ls, i, f) => ls.forEach(x => {
-      if (!x.r) return;
-      const k = `${x.t}|${x.p}`;
-      const o = m.get(k) || (m.set(k, { k, t: x.t, tn: x.tn, p: x.p, pn: x.p ? (x.pn || data.pname[x.p] || x.p) : '(프로젝트 없음)', am: z(), pam: z() }), m.get(k));
-      o[f][i] += x.r;
-      if (x.p && !(x.p in data.pname)) data.pname[x.p] = o.pn;
-    });
-    A.byP.forEach((ls, i) => put(ls, i, 'am'));
-    A.byPp.forEach((ls, i) => put(ls, i, 'pam'));
-    const rows = [...m.values()];
-    rows.forEach(o => { o.tot = o.am.reduce((s, v) => s + v, 0); o.ptot = o.pam.reduce((s, v) => s + v, 0); o.diff = o.tot - o.ptot; });
-    const byT = {};
-    rows.forEach(o => { const b = byT[o.t] || (byT[o.t] = { am: z(), pam: z() }); o.am.forEach((v, i) => { b.am[i] += v; b.pam[i] += o.pam[i]; }); });
-    const ref = (ls, key) => { const r = {}; ls.forEach(x => { r[x.t] = x.am; }); return r; };
-    const rc = ref(A.cur), rp = ref(A.prev), bad = [];
-    for (const t of new Set([...Object.keys(byT), ...Object.keys(rc), ...Object.keys(rp)])) {
-      const b = byT[t] || { am: z(), pam: z() }, c = rc[t] || z(), p = rp[t] || z();
-      AR.forEach((a, i) => { if (b.am[i] !== c[i] || b.pam[i] !== p[i]) bad.push(`${t} ${a[1]} 기준일 ${b.am[i]}/${c[i]} 전월말 ${b.pam[i]}/${p[i]}`); });
-    }
-    data.arChk = bad;
-    const tAbs = t => Math.abs(byT[t].am.reduce((s, v) => s + v, 0));
-    rows.sort((a, b) => tAbs(b.t) - tAbs(a.t) || a.t.localeCompare(b.t) || Math.abs(b.tot) - Math.abs(a.tot) || Math.abs(b.ptot) - Math.abs(a.ptot));
-    data.arRows = rows;
-  }
   const grpOf = (p, pn) => /영업/.test(pn || '') ? '영업' : /정비/.test(pn || '') ? '정비' : /중고/.test(pn || '') ? '중고차' : '본사·기타';
 
   function head(T) {
@@ -475,20 +443,19 @@
     const minor = is.filter(i => !store.ok[i.id] && i.lv === 'gry').length;
     const big = cmpFor().filter(c => c.pl && Math.abs(c.diff) >= 5e6 && Math.abs(pct(c.cv, c.pv)) >= 30).length;
     const ord = pl.reduce((s, x) => s + x.ord, 0), pord = pl.reduce((s, x) => s + x.pord, 0);
-    const ar = (d.arRows || []).filter(arIn), arT = ar.reduce((s, x) => s + arC(x), 0), arPv = ar.reduce((s, x) => s + arP(x), 0);
     const C = (id, t, v, cl, s) => `<div class="card ${st.tab === id ? 'on' : ''}" data-tab="${id}"><div class="t">${t}</div><div class="v ${cl}">${v}</div><div class="s">${s}</div></div>`;
     return `<div class="cards">
       ${C('fixed', '빠진 월 고정비', miss, miss ? 'warn' : 'ok', `금액 변동 ${chg} · 아직 예정 ${soon}`)}
       ${C('iss', '확인할 이상 전표', openIss, openIss ? 'warn' : 'ok', `참고 ${minor}건 (프로젝트 빠짐·적요 없음 등)`)}
       ${C('cmp', '전월보다 크게 변한 계정', big, big ? 'warn' : '', `손익 계정, 500만원·30% 이상 · ${d.isCur ? `1~${d.D}일` : '한 달 전체'} 비교`)}
       ${C('pl', `경상이익 (${st.pf ? esc(pfName()) : '지점 합계'})`, won(ord), ord < 0 ? 'warn' : ord > 0 ? 'ok' : '', `${d.isCur ? '전월 같은 기간' : `${d.H[0].m}월 전체`} ${won(pord)}`)}
-      ${d.ar && d.ar.err ? C('ar', '미수금 잔액', '—', 'warn', '조회 실패 — 눌러서 확인') : C('ar', arLbl(), won(arT), '', `전월말 대비 ${sgn(arT - arPv)}`)}
+      ${tl && tl.rows ? C('tl', `거래처원장 · ${esc(tl.A.an)}`, won(tl.rows.reduce((s, x) => s + x.rest, 0)), '', `${won(tl.rows.length)}곳 잔액 합계 · ${data.T.m}월말`) : C('tl', '거래처원장', '계정 검색', '', '계정과목을 넣으면 거래처별 잔액·원장')}
     </div>`;
   }
   function render() {
     if (!data) return;
     let body = '';
-    if (st.tab === 'fixed') body = vFixed(); else if (st.tab === 'iss') body = vIss(); else if (st.tab === 'cmp') body = vCmp(); else if (st.tab === 'ar') body = vAr(); else body = vPl();
+    if (st.tab === 'fixed') body = vFixed(); else if (st.tab === 'iss') body = vIss(); else if (st.tab === 'cmp') body = vCmp(); else if (st.tab === 'tl') body = vTl(); else body = vPl();
     const keepScroll = root.querySelector('.box > .main') ? root.querySelector('.box > .main').scrollTop : 0;
     box.innerHTML = head(data.T) + cards() + `<div class="main">${body}</div>`;
     bindHead();
@@ -497,9 +464,6 @@
     const m = root.querySelector('.box > .main'); if (m && st.keep) m.scrollTop = keepScroll; st.keep = false;
   }
   const issIn = i => !st.pf || i.ls.some(x => inS(x.p));
-  const arIn = x => !st.pf || (!!x.p && inS(x.p));
-  const arC = x => st.arAc < 0 ? x.tot : x.am[st.arAc], arP = x => st.arAc < 0 ? x.ptot : x.pam[st.arAc];
-  const arLbl = () => st.arAc < 0 ? '미수금 잔액' : `${AR[st.arAc][1]} 잔액`;
   const pfName = () => !st.pf ? '' : st.pf.startsWith('g:') ? `${st.pf.slice(2)} 전체` : (data.pname[st.pf.slice(2)] || st.pf.slice(2));
   const searchBar = (extra = '') => `<div class="bar"><input id="q" placeholder="검색 (계정·거래처·적요·프로젝트)" value="${esc(st.q)}" style="width:280px">${extra}<span class="sp"></span><button id="csv">이 표 CSV로 저장</button></div>`;
   const match = (...xs) => !st.q || xs.join(' ').toLowerCase().includes(st.q.toLowerCase());
@@ -569,41 +533,13 @@
       ${rows}<tr class="tot"><td>합계</td><td class="n">${won(tot('rev'))}</td><td class="n">${won(tot('cogs'))}</td><td class="n">${won(tot('gp'))}</td><td class="n">${won(tot('sga'))}</td><td class="n">${won(tot('op'))}</td><td class="n">${won(tot('non'))}</td><td class="n">${col(tot('ord'))}</td><td class="n">${won(tot('pord'))}</td><td class="n">${sgn(tot('ord') - tot('pord'))}</td></tr></table>`;
   }
 
-  function vAr() {
-    const d = data, A = d.ar;
-    if (!A || A.err) { st.csv = [[]]; return `<div class="err">미수금 잔액을 불러오지 못했어요. 거래처계정잔액(ACC3020)·멀티관리내역현황(ACC4030) 화면 권한이 있는지 확인해 주세요.<div class="mini">${esc(A ? A.err : '')}</div></div>`; }
-    const fd = s => `${s.slice(4, 6)}/${s.slice(6)}`;
-    const all = d.arRows.filter(x => arIn(x) && (arC(x) || arP(x)) && match(x.t, x.tn, x.pn, x.p)), list = all.filter(x => st.arAll || arC(x));
-    const one = st.arAc >= 0, idx = one ? [st.arAc] : AR.map((_, i) => i);
-    const sum = i => all.reduce((s, x) => s + x.am[i], 0), sC = all.reduce((s, x) => s + arC(x), 0), sP = all.reduce((s, x) => s + arP(x), 0);
-    st.csv = [['거래처코드', '거래처', '프로젝트코드', '프로젝트', ...idx.map(i => `${AR[i][1]}(${AR[i][0]})`), ...(one ? [] : ['합계']), `${fd(A.pEnd)} 잔액`, '증감'],
-      ...list.map(x => [x.t, x.tn, x.p, x.pn, ...idx.map(i => x.am[i]), ...(one ? [] : [x.tot]), arP(x), arC(x) - arP(x)])];
-    const gone = all.length - all.filter(x => arC(x)).length;
-    const noP = all.filter(x => !x.p).reduce((s, x) => s + arC(x), 0);
-    const chips = `<div class="bar">${[-1, ...AR.map((_, i) => i)].map(i => `<button class="chip ${st.arAc === i ? 'on' : ''}" data-arac="${i}">${i < 0 ? '전체' : `${AR[i][1]} <span class="mini">${AR[i][0]}</span>`}</button>`).join('')}</div>`;
-    const chk = d.arChk && d.arChk.length ? `<span class="tag red">거래처계정잔액과 ${d.arChk.length}건 다름</span>` : '<span class="tag grn">거래처계정잔액과 원 단위 일치</span>';
-    const groups = []; for (const x of list) { const g = groups[groups.length - 1]; if (g && g.t === x.t) g.ls.push(x); else groups.push({ t: x.t, ls: [x] }); }
-    const cells = (am, tot, p, b) => `${idx.map(i => am[i]).map(v => `<td class="n">${v ? (b || one ? `<b>${col(v)}</b>` : col(v)) : '<span class="dim">—</span>'}</td>`).join('')}${one ? '' : `<td class="n"><b>${col(tot)}</b></td>`}<td class="n dim">${won(p)}</td><td class="n">${sgn((one ? am[st.arAc] : tot) - p)}</td>`;
-    const body = groups.map(g => g.ls.map((x, j) => `<tr class="click" data-ar="${esc(x.k)}"><td>${j ? '' : `${esc(x.tn)} <span class="mini">${esc(x.t)}</span>`}</td>
-        <td>${x.p ? `${esc(x.pn)} <span class="mini">${esc(x.p)}</span>` : '<span class="tag amb">프로젝트 없음</span>'}${arC(x) < 0 ? ' <span class="tag red">마이너스</span>' : ''}</td>${cells(x.am, x.tot, arP(x))}</tr>`).join('')
-      + (g.ls.length > 1 ? `<tr class="grp click" data-ar="${esc(g.t)}|*"><td></td><td>거래처 소계 (${g.ls.length}개 프로젝트)</td>${cells(AR.map((_, i) => g.ls.reduce((s, x) => s + x.am[i], 0)), g.ls.reduce((s, x) => s + x.tot, 0), g.ls.reduce((s, x) => s + arP(x), 0), true)}</tr>` : '')).join('');
-    return `${chips}<div class="note">${fd(A.asOf)} 기준 거래처 × 프로젝트별 잔액이에요 (멀티관리내역현황 잔액기준, ${chk}). 전월말(${fd(A.pEnd)}) 잔액과 비교해요.
-      프로젝트는 전표에 입력된 그대로예요. 프로젝트 없이 입력된 잔액은 <span class="tag amb">프로젝트 없음</span>으로 따로 보여요${noP ? ` (현재 ${won(noP)})` : ''}.
-      청구는 프로젝트를 넣고 입금은 프로젝트 없이 넣는 식이면 한쪽은 마이너스, 한쪽은 플러스로 보여요.
-      줄을 누르면 그 프로젝트 전표만, 소계 줄을 누르면 거래처 전체 전표를 거래처원장에서 불러와요 (${d.H[2].m}월 1일 이전은 잔액 합계 한 줄).</div>
-      ${searchBar(`<label class="mini"><input type="checkbox" id="aa" ${st.arAll ? 'checked' : ''}> 기준일까지 다 받은 ${gone}줄도 보기</label>`)}
-      <table><tr><th>거래처</th><th>프로젝트</th>${idx.map(i => `<th class="n">${AR[i][1]}</th>`).join('')}${one ? '' : '<th class="n">합계</th>'}<th class="n">${fd(A.pEnd)} 잔액</th><th class="n">증감</th></tr>
-      ${body || `<tr><td colspan="${idx.length + 5}" class="dim">해당 거래처가 없어요</td></tr>`}
-      <tr class="tot"><td>합계 (${won(new Set(all.map(x => x.t)).size)}곳 · ${won(all.length)}줄${all.length > list.length ? `, 다 받은 ${all.length - list.length}줄 포함` : ''})</td><td></td>${idx.map(i => `<td class="n">${won(sum(i))}</td>`).join('')}${one ? '' : `<td class="n">${won(sC)}</td>`}<td class="n">${won(sP)}</td><td class="n">${sgn(sC - sP)}</td></tr></table>`;
-  }
   function bindBody() {
     const q = root.getElementById('q');
     if (q) { q.oninput = e => { st.q = e.target.value; const pos = e.target.selectionStart; render(); const n = root.getElementById('q'); n.focus(); n.setSelectionRange(pos, pos); }; }
     const ck = (id, k) => { const el = root.getElementById(id); if (el) el.onchange = e => { st[k] = e.target.checked; render(); }; };
-    ck('sd', 'showDone'); ck('sm', 'showMinor'); ck('so', 'showOk'); ck('ca', 'cmpAll'); ck('aa', 'arAll');
-    root.querySelectorAll('[data-ar]').forEach(r => r.onclick = () => drawAr(r.dataset.ar));
-    root.querySelectorAll('[data-arac]').forEach(b => b.onclick = () => { st.arAc = +b.dataset.arac; store.arAc = st.arAc; save(); render(); });
-    const csvB = root.getElementById('csv'); if (csvB) csvB.onclick = () => downloadCsv(st.csv, `아마란스현황판_${data.T.key}_${{ fixed: '고정비', iss: '이상전표', cmp: '전월대비', pl: '지점손익', ar: '미수금' }[st.tab]}.csv`);
+    ck('sd', 'showDone'); ck('sm', 'showMinor'); ck('so', 'showOk'); ck('ca', 'cmpAll');
+    bindTl();
+    const csvB = root.getElementById('csv'); if (csvB) csvB.onclick = () => downloadCsv(st.csv, `아마란스현황판_${data.T.key}_${{ fixed: '고정비', iss: '이상전표', cmp: '전월대비', pl: '지점손익', tl: `거래처원장_${tl && tl.A ? tl.A.ac : ''}` }[st.tab]}.csv`);
     root.querySelectorAll('[data-ok]').forEach(b => b.onclick = () => { const id = b.dataset.ok; if (store.ok[id]) delete store.ok[id]; else store.ok[id] = TODAY; save(); st.keep = true; render(); });
     root.querySelectorAll('[data-acct]').forEach(r => r.onclick = () => drawAcct(r.dataset.acct));
     root.querySelectorAll('[data-pjt]').forEach(r => r.onclick = () => drawPjt(r.dataset.pjt));
@@ -630,42 +566,6 @@
   function drawRows(title, ls) {
     ls = [...ls].sort((a, b) => b.m - a.m);
     drawer(esc(title) + ` <span class="sub">${won(ls.length)}줄</span>`, rowsTable(ls));
-  }
-  async function drawAr(key) {
-    const d = data, cut = key.lastIndexOf('|'), t = key.slice(0, cut), p = key.slice(cut + 1), allP = p === '*';
-    const rs = d.arRows.filter(y => y.t === t && (allP || y.p === p)); if (!rs.length) return;
-    const am = AR.map((_, i) => rs.reduce((s, y) => s + y.am[i], 0)), pam = AR.map((_, i) => rs.reduce((s, y) => s + y.pam[i], 0));
-    const pOk = r => { const c = String(r.pjtCode || '').trim(); return allP || (p ? c === p : (!c || c === 'NOCODE')); };
-    const from = `${d.H[2].key}01`, to = d.ar.asOf, fd = s => `${s.slice(4, 6)}/${s.slice(6)}`;
-    const codes = st.arAc >= 0 ? [st.arAc] : AR.map((_, i) => i).filter(i => am[i] || pam[i]);
-    const pl = allP ? '프로젝트 전체' : p ? `${rs[0].pn} ${p}` : '프로젝트 없음';
-    const el = drawer(`${esc(rs[0].tn)} <span class="sub">${esc(t)} · ${esc(pl)} · ${st.arAc >= 0 ? AR[st.arAc][1] : '미수금 전체'} · ${fd(from)}~${fd(to)}</span>`, '<div class="load">거래처원장 불러오는 중…</div>');
-    const parts = [];
-    for (const i of codes) {
-      let ls;
-      try { ls = await arLedger(t, AR[i][0], from, to); } catch (e) { parts.push(`<h3>${AR[i][1]}</h3><div class="err">${esc(e.message || e)}</div>`); continue; }
-      const lines = ls.filter(r => r.grp === '1' && pOk(r));
-      const net = lines.reduce((s, r) => s + Number(r.acctAmDr || 0) - Number(r.acctAmCr || 0), 0);
-      const carry = am[i] - net;
-      const lc = ls.find(r => r.grp === '0'), ok = !allP || Number(lc ? lc.acctAmRest : 0) === carry;
-      let body = '', mon = '', run = carry, md = 0, mc = 0;
-      const mEnd = () => { if (mon) body += `<tr class="grp"><td colspan="4">${+mon}월 계</td><td class="n">${won(md)}</td><td class="n">${won(mc)}</td><td></td><td></td></tr>`; md = mc = 0; };
-      for (const r of lines) {
-        const m = r.fillDt.slice(4, 6); if (m !== mon) { mEnd(); mon = m; }
-        const dr = Number(r.acctAmDr || 0), cr = Number(r.acctAmCr || 0); run += dr - cr; md += dr; mc += cr;
-        const v = { dc: r.deptCd, ec: r.empCd, idt: r.isuDt, isq: r.isuSq, l: r.lnSq };
-        body += `<tr><td>${fd(r.fillDt)}</td><td style="white-space:nowrap">#${esc(r.fillNb)} ${go(v)}</td><td>${esc(r.pjtName || '') || '<span class="dim">없음</span>'}</td><td class="mini">${esc(r.rmkDc)}</td>
-          <td class="n">${dr ? won(dr) : ''}</td><td class="n">${cr ? won(cr) : ''}</td><td class="n">${col(run)}</td><td class="mini">${esc(r.empNm || '')}</td></tr>`;
-      }
-      mEnd();
-      parts.push(`<h3 style="margin:14px 0 6px">${AR[i][1]} <span class="mini">${AR[i][0]}</span> · 잔액 ${col(am[i])} ${ok ? '' : '<span class="tag red">거래처원장 이월 잔액과 다름</span>'}</h3>
-        <table><tr><th>날짜</th><th>승인번호</th><th>프로젝트</th><th>적요</th><th class="n">차변</th><th class="n">대변</th><th class="n">잔액</th><th>작성자</th></tr>
-        <tr class="tot"><td colspan="4">${d.H[2].m}월 1일 이전 합계 (이월 잔액)</td><td></td><td></td><td class="n">${col(carry)}</td><td></td></tr>
-        ${body || '<tr><td colspan="8" class="dim">이 기간 전표가 없어요</td></tr>'}</table>`);
-      if (!el.isConnected) return; // 닫았으면 그만
-      el.querySelector('.main').innerHTML = parts.join('') + (parts.length < codes.length ? '<div class="load">다음 계정 불러오는 중…</div>' : '');
-    }
-    if (!codes.length) el.querySelector('.main').innerHTML = '<div class="dim">이 거래처는 고른 계정에 잔액·전표가 없어요</div>';
   }
   function drawAcct(a) {
     const c = cmpFor().find(x => x.a === a);
@@ -695,6 +595,90 @@
       `<div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px">${chart('매출 누적', cum(c, d.D), cum(q, d.H[0].days))}${chart('경상이익 누적', cumO(c, d.D), cumO(q, d.H[0].days))}</div>
       <table><tr><th>구분</th><th>계정</th><th class="n">금액</th></tr>${accts.map(([a, o]) => `<tr class="click" data-pa="${esc(a)}"><td><span class="tag gry">${kn[o.k]}</span></td><td>${esc(o.an)} <span class="mini">${esc(a)}</span></td><td class="n">${won(o.v)}</td></tr>`).join('')}</table>`);
     el.querySelectorAll('[data-pa]').forEach(r => r.onclick = () => drawRows(`${x.pn} · ${byAcct[r.dataset.pa].an}`, d.rows.filter(y => y.p === p && y.a === r.dataset.pa)));
+  }
+
+  function acctList() {
+    const m = {};
+    for (const o of [data.agg, ...(data.aggH || [])]) if (o && o.acct) for (const [a, x] of Object.entries(o.acct)) if (!m[a]) m[a] = x.an;
+    return Object.entries(m).sort((a, b) => a[0].localeCompare(b[0]));
+  }
+  function findAcct(q) {
+    q = String(q || '').trim(); if (!q) return null;
+    const m = q.match(/^\d{7}/); if (m) return m[0];
+    const ls = acctList(), lo = q.toLowerCase();
+    const hit = ls.find(([, n]) => n.toLowerCase() === lo) || ls.find(([, n]) => n.toLowerCase().includes(lo));
+    return hit ? hit[0] : null;
+  }
+  const tlKey = ac => `${ac}|${data.T.key}|${data.to}`;
+  async function tlRun(ac) {
+    const key = tlKey(ac), from = `${data.T.key}01`, to = data.to;
+    tl = { key, ac, loading: true }; st.keep = false; if (st.tab === 'tl') render();
+    try {
+      const A = await tlAcct(ac, from, to);
+      if (!A) throw new Error(`계정 ${ac}을(를) 찾지 못했어요`);
+      const rows = await tlBalance(A, from, to);
+      if (tl.key === key) tl = { key, ac, A, rows };
+    } catch (e) { if (tl.key === key) tl = { key, ac, err: String(e.message || e) }; }
+    if (st.tab === 'tl') { st.keep = true; render(); }
+  }
+  function vTl() {
+    const d = data;
+    if (!tl && store.tlAc) tlRun(store.tlAc);
+    else if (tl && tl.ac && !tl.loading && tl.key !== tlKey(tl.ac)) tlRun(tl.ac); // 다른 달을 고른 경우
+    const opts = acctList().map(([a, n]) => `<option value="${esc(a)} ${esc(n)}">`).join('');
+    const cur = tl && tl.A ? `${tl.A.ac} ${tl.A.an}` : (tl && tl.ac) || store.tlAc || '';
+    const bar = `<div class="bar"><input id="tlq" list="tlacs" placeholder="계정과목 (코드 또는 이름, 예: 1200001 · 미수금 · 선수금)" value="${esc(st.tlQ || cur)}" style="width:360px"><datalist id="tlacs">${opts}</datalist>
+      <button id="tlgo" class="pri">조회</button><span class="mini" id="tlmsg"></span><span class="sp"></span>
+      <input id="q" placeholder="거래처 검색" value="${esc(st.q)}" style="width:180px"><button id="csv">이 표 CSV로 저장</button></div>`;
+    const note = `<div class="note">아마란스 <b>거래처원장(세목별)</b>과 같은 조회예요. 기간은 ${d.T.m}월 1일 ~ ${d.to.slice(4, 6)}/${d.to.slice(6)}, 잔액은 회계연도 처음부터 쌓인 금액이에요.
+      ${d.T.m}월말 잔액이 0인 거래처는 아마란스 화면처럼 빠져요. 위의 지점(프로젝트) 선택은 이 탭에 적용되지 않아요. 줄을 누르면 최근 3개월 원장 전표가 나와요.</div>`;
+    if (!tl) { st.csv = [[]]; return note + bar + `<div class="empty">계정과목을 넣고 [조회]를 누르세요.</div>`; }
+    if (tl.loading) { st.csv = [[]]; return note + bar + `<div class="empty">${esc(tl.ac)} 거래처원장을 불러오는 중…</div>`; }
+    if (tl.err) { st.csv = [[]]; return note + bar + `<div class="empty"><span class="tag red">조회 실패</span> ${esc(tl.err)}</div>`; }
+    const list = tl.rows.filter(x => match(x.t, x.tn, x.reg)).sort((a, b) => Math.abs(b.rest) - Math.abs(a.rest));
+    const tot = k => list.reduce((s, x) => s + x[k], 0);
+    st.csv = [['계정코드', '계정', '거래처코드', '거래처', '사업자번호', '전월이월', '증가', '감소', '잔액'], ...list.map(x => [tl.A.ac, tl.A.an, x.t, x.tn, x.reg, x.prev, x.inc, x.dec, x.rest])];
+    return note + bar + `<div class="mini" style="margin:-4px 0 8px">${esc(tl.A.an)} (${esc(tl.A.ac)}) · ${tl.A.fg === '2' ? '대변' : '차변'} 계정 · 증가/감소는 잔액이 늘고 준 금액 · 거래처 ${won(list.length)}곳</div>
+      <table><tr><th>거래처코드</th><th>거래처</th><th>사업자번호</th><th class="n">전월이월</th><th class="n">증가</th><th class="n">감소</th><th class="n">잔액</th></tr>
+      ${list.slice(0, 1000).map(x => `<tr class="click" data-tl="${esc(x.t)}"><td class="mini">${esc(x.t)}</td><td>${esc(x.tn)}</td><td class="mini">${esc(x.reg)}</td><td class="n">${won(x.prev)}</td><td class="n">${won(x.inc)}</td><td class="n">${won(x.dec)}</td><td class="n"><b>${won(x.rest)}</b></td></tr>`).join('') || '<tr><td colspan="7" class="dim">잔액이 있는 거래처가 없어요</td></tr>'}
+      ${list.length > 1000 ? `<tr><td colspan="7" class="dim">… 외 ${won(list.length - 1000)}곳 (검색으로 좁혀 보세요. CSV에는 전부 들어가요)</td></tr>` : ''}
+      <tr class="tot"><td colspan="3">합계</td><td class="n">${won(tot('prev'))}</td><td class="n">${won(tot('inc'))}</td><td class="n">${won(tot('dec'))}</td><td class="n">${won(tot('rest'))}</td></tr></table>`;
+  }
+  function bindTl() {
+    const q = root.getElementById('tlq'); if (!q) return;
+    const run = () => {
+      const ac = findAcct(q.value), msg = root.getElementById('tlmsg');
+      if (!ac) { msg.textContent = '그런 계정을 못 찾았어요. 7자리 코드로 넣어 보세요.'; return; }
+      st.tlQ = ''; store.tlAc = ac; save(); tlRun(ac);
+    };
+    q.oninput = () => { st.tlQ = q.value; };
+    q.onkeydown = e => { if (e.key === 'Enter') { e.stopPropagation(); run(); } };
+    root.getElementById('tlgo').onclick = run;
+    root.querySelectorAll('[data-tl]').forEach(r => r.onclick = () => drawTl(r.dataset.tl));
+  }
+  async function drawTl(t) {
+    const d = data, A = tl.A, x = tl.rows.find(y => y.t === t) || { tn: t, rest: 0 };
+    const from = `${d.H[2].key}01`;
+    const title = `${esc(x.tn)} <span class="sub">${esc(t)} · ${esc(A.an)} · ${d.H[2].m}월 ~ ${d.T.m}월</span>`;
+    const el = drawer(title, '<div class="empty">원장을 불러오는 중…</div>');
+    let ls;
+    try { ls = await tlLedger(t, A, from, d.to); } catch (e) { el.querySelector('.main').innerHTML = `<div class="empty"><span class="tag red">조회 실패</span> ${esc(e.message || e)}</div>`; return; }
+    if (!el.isConnected) return;
+    const N = v => Number(v || 0), dt = r => String(r.fillDt || r.isuDt || '');
+    let last = null, body = '';
+    for (const r of ls) {
+      const g = String(r.grp);
+      if (g === '0') { last = N(r.acctAmRest); body += `<tr class="grp"><td colspan="4">${d.H[2].m}월 1일 이전 합계 (이월 잔액)</td><td class="n"></td><td class="n"></td><td class="n"><b>${won(last)}</b></td><td></td></tr>`; }
+      else if (g === '1') { last = N(r.acctAmRest);
+        const v = { dc: r.deptCd || '', ec: r.empCd || '', idt: String(r.isuDt || ''), isq: N(r.isuSq), l: r.lnSq };
+        body += `<tr><td>${dt(r).slice(4, 6)}/${dt(r).slice(6, 8)}</td><td style="white-space:nowrap">${r.fillNb ? '#' + esc(r.fillNb) + ' ' : ''}${go(v)}</td><td>${esc(r.pjtName || r.pjtNm || '')}</td><td class="mini">${esc(r.rmkDc || '')}</td>
+          <td class="n">${N(r.acctAmDr) ? won(N(r.acctAmDr)) : ''}</td><td class="n">${N(r.acctAmCr) ? won(N(r.acctAmCr)) : ''}</td><td class="n">${won(last)}</td><td class="mini">${esc(r.korNm || r.empNm || '')}</td></tr>`; }
+      else if (g === '2') body += `<tr class="tot"><td colspan="4">${esc(r.rmkDc || '월계')}</td><td class="n">${won(N(r.acctAmDr))}</td><td class="n">${won(N(r.acctAmCr))}</td><td class="n"></td><td></td></tr>`;
+    }
+    const ok = last == null || Math.round(last) === Math.round(x.rest);
+    el.querySelector('.main').innerHTML = `<div class="note">아마란스 거래처원장 원장 탭과 같은 내용이에요. ${d.H[2].m}월 1일보다 앞선 전표는 이월 잔액 한 줄로 합쳤어요.
+      ${ok ? '' : `<br><span class="tag amb">확인</span> 마지막 잔액 ${won(last)}원이 잔액 표 ${won(x.rest)}원과 달라요.`}</div>
+      <table><tr><th>날짜</th><th>전표</th><th>프로젝트</th><th>적요</th><th class="n">차변</th><th class="n">대변</th><th class="n">잔액</th><th>작성자</th></tr>${body || '<tr><td colspan="8" class="dim">전표가 없어요</td></tr>'}</table>`;
   }
 
   start();

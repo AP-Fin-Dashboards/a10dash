@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   if (location.host !== 'erp.vwautoplatz.co.kr') { alert('아마란스10(erp.vwautoplatz.co.kr) 화면에서 눌러 주세요.'); return; }
-  const VER = '20261207-143004'; // build.py가 빌드 시각을 넣는다
+  const VER = '20261207-143206'; // build.py가 빌드 시각을 넣는다
   if (window.__a10dash) {
     if (window.__a10dash.ver === VER) { window.__a10dash.show(); return; }
     if (window.__a10dash.destroy) window.__a10dash.destroy();
@@ -692,8 +692,9 @@
     const Y = plFin({ rev: 0, cogs: 0, sga: 0, non: 0 });
     if (full) { for (const o of [...Object.values(yk ? yk.m : {}), ...ms]) for (const k of ['rev', 'cogs', 'sga', 'non']) Y[k] += o[k]; plFin(Y); }
     const bs = [...ms.map(m => ({ v: m.ord, lb: `${m.M.m}월`, part: m.part })), { v: full ? Y.ord : 0, lb: `${d.T.y}년 누계`, ytd: true, wait: !full }];
-    const W = 640, Hh = 160, top = 20, bot = 34, mx = Math.max(1, ...bs.map(b => Math.abs(b.v))), hasNeg = bs.some(b => b.v < 0), hasPos = bs.some(b => b.v > 0);
-    const zero = hasNeg && hasPos ? top + (Hh - top - bot) / 2 : hasNeg ? top : Hh - bot, span = hasNeg && hasPos ? (Hh - top - bot) / 2 : Hh - top - bot;
+    const W = 640, Hh = 156, top = 20, bot = 40, plot = Hh - top - bot;
+    const posMax = Math.max(0, ...bs.map(b => b.v)), negMax = Math.max(0, ...bs.map(b => -b.v)), all = (posMax + negMax) || 1;
+    const zero = top + plot * posMax / all, mx = all, span = plot;
     const bw = 56, gap = W / bs.length;
     const bars = bs.map((b, i) => { const cx = gap * i + gap / 2, h = Math.abs(b.v) / mx * span, x = cx - bw / 2, y = b.v >= 0 ? zero - h : zero;
       const ly = b.v >= 0 ? y - 5 : y + h + 13;
@@ -702,7 +703,7 @@
       const bar = b.wait ? `<text x="${cx}" y="${zero - 5}" font-size="11" text-anchor="middle" fill="#9a97b0">받는 중…</text>`
         : `<rect x="${x}" y="${y}" width="${bw}" height="${Math.max(h, 1)}" rx="6" fill="${fill}" opacity="${b.part ? .55 : 1}"/><text x="${cx}" y="${ly}" font-size="11" text-anchor="middle" fill="#5d5a78"${b.ytd ? ' font-weight="700"' : ''}>${(b.v / 1e6).toFixed(0)}백만</text>`;
       return `${b.ytd ? `<line x1="${gap * i}" x2="${gap * i}" y1="${top - 10}" y2="${Hh - 18}" stroke="#e3e0f3" stroke-dasharray="4 4"/>` : ''}${bar}
-        <text x="${cx}" y="${Hh - 6}" font-size="11.5" text-anchor="middle" fill="${b.ytd ? '#a8801a' : '#77748f'}"${b.ytd ? ' font-weight="700"' : ''}>${b.lb}</text>`; }).join('');
+        <text x="${cx}" y="${Hh - 4}" font-size="11.5" text-anchor="middle" fill="${b.ytd ? '#a8801a' : '#77748f'}"${b.ytd ? ' font-weight="700"' : ''}>${b.lb}</text>`; }).join('');
     const svg = `<svg viewBox="0 0 ${W} ${Hh}" width="100%" style="display:block;max-height:220px"><defs><linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5d77a"/><stop offset="1" stop-color="#c9a227"/></linearGradient></defs><line x1="0" x2="${W}" y1="${zero}" y2="${zero}" stroke="#e3e0f3"/>${bars}</svg>`;
     const yc = k => full ? (k === 'ord' ? `<b>${col(Y[k])}</b>` : won(Y[k])) : `<span class="dim">${yk && yk.err ? '실패' : '…'}</span>`;
     const r = (t, k, b) => `<tr${b ? ' class="tot"' : ''}><td>${t}</td>${ms.map(m => `<td class="n">${b ? col(m[k]) : won(m[k])}</td>`).join('')}<td class="n" style="background:#f6f4ff">${yc(k)}</td></tr>`;

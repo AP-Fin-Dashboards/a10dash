@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   if (location.host !== 'erp.vwautoplatz.co.kr') { alert('아마란스10(erp.vwautoplatz.co.kr) 화면에서 눌러 주세요.'); return; }
-  const VER = '20261207-143206'; // build.py가 빌드 시각을 넣는다
+  const VER = '20261207-143305'; // build.py가 빌드 시각을 넣는다
   if (window.__a10dash) {
     if (window.__a10dash.ver === VER) { window.__a10dash.show(); return; }
     if (window.__a10dash.destroy) window.__a10dash.destroy();
@@ -709,7 +709,7 @@
     const r = (t, k, b) => `<tr${b ? ' class="tot"' : ''}><td>${t}</td>${ms.map(m => `<td class="n">${b ? col(m[k]) : won(m[k])}</td>`).join('')}<td class="n" style="background:#f6f4ff">${yc(k)}</td></tr>`;
     const yh = `${d.T.y}년 누계 <span class="mini">1~${d.T.m}월${d.isCur ? ` ${d.D}일` : ''}</span>`;
     const ynote = full ? '' : yk && yk.err ? ` · <span class="neg">누계 계산 실패: ${esc(yk.err)}</span>` : ` · 누계용 1~${need}월 손익을 받는 중 (${got}/${need}개월, 처음 한 번만 받고 이 PC에 저장해요)`;
-    return `${svg}<table style="margin-top:6px"><tr><th></th>${ms.map(m => `<th class="n">${m.M.m}월${m.part ? ` <span class="mini">1~${d.D}일</span>` : ''}</th>`).join('')}<th class="n" style="background:#e9e5ff">${yh}</th></tr>
+    return `${svg}<table style="margin-top:18px"><tr><th></th>${ms.map(m => `<th class="n">${m.M.m}월${m.part ? ` <span class="mini">1~${d.D}일</span>` : ''}</th>`).join('')}<th class="n" style="background:#e9e5ff">${yh}</th></tr>
       ${r('매출', 'rev')}${r('매출원가', 'cogs')}${r('매출총이익', 'gp')}${r('판관비', 'sga')}${r('영업외(순)', 'non')}${r('경상이익', 'ord', 1)}</table>
       <div class="mini" style="margin-top:4px">막대 = 경상이익${d.isCur ? ' · 이번 달은 아직 진행 중이라 흐리게 표시 (매출원가는 보통 월말에 들어와요)' : ''}${ynote}</div>`;
   }

@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   if (location.host !== 'erp.vwautoplatz.co.kr') { alert('아마란스10(erp.vwautoplatz.co.kr) 화면에서 눌러 주세요.'); return; }
-  const VER = '20261207-140952'; // build.py가 빌드 시각을 넣는다
+  const VER = '20261207-141921'; // build.py가 빌드 시각을 넣는다
   if (window.__a10dash) {
     if (window.__a10dash.ver === VER) { window.__a10dash.show(); return; }
     if (window.__a10dash.destroy) window.__a10dash.destroy();
@@ -143,7 +143,7 @@
   const store = (() => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { return {}; } })();
   store.ok = store.ok || {};
   const save = () => localStorage.setItem(LS, JSON.stringify(store));
-  const st = { off: now.getDate() <= 10 ? -1 : 0, tab: store.tab || 'fixed', loading: false, cmpAll: false, q: '', pf: store.pf || '', tlQ: '', page: store.page || 'home' };
+  const st = { off: now.getDate() <= 10 ? -1 : 0, tab: store.tab || 'fixed', loading: false, cmpAll: false, q: '', pf: store.pf || '', tlQ: '', page: 'home' }; // 열 때는 항상 홈 (전표현황판 안의 탭은 기억)
   if (st.tab === 'ar') st.tab = 'tl'; // 예전 미수금 탭을 보던 PC
   const inS = p => {
     if (!st.pf) return true;
@@ -223,7 +223,7 @@
   const sumTo = (arr, D) => { let s = 0; for (let i = 1; i <= Math.min(D, 31); i++) s += arr[i]; return s; };
 
   function hide() { host.style.display = 'none'; }
-  function show() { host.style.display = ''; }
+  function show() { host.style.display = ''; if (st.page !== 'home') { closeDrawer(); st.page = 'home'; if (data) render(); } }
   root.querySelector('.bg').onclick = hide;
   const onKey = e => { if (e.key === 'Escape' && host.style.display !== 'none') { if (root.querySelector('.drawer')) closeDrawer(); else hide(); } };
   document.addEventListener('keydown', onKey);
@@ -445,7 +445,7 @@
     $('reall').onclick = () => !st.loading && load(true);
     root.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => { closeDrawer(); goPage(b.dataset.pg); });
   }
-  function goPage(pg, tab) { st.page = pg; store.page = pg; if (tab) { st.tab = tab; store.tab = tab; } save(); if (data) render(); else root.querySelectorAll('[data-pg]').forEach(b => b.classList.toggle('on', b.dataset.pg === pg)); }
+  function goPage(pg, tab) { st.page = pg; if (tab) { st.tab = tab; store.tab = tab; } save(); if (data) render(); else root.querySelectorAll('[data-pg]').forEach(b => b.classList.toggle('on', b.dataset.pg === pg)); }
   function cards() {
     const d = data;
     const fx = d.fixed.filter(f => inS(f.last.p)), is = d.issues.filter(issIn), pl = d.pl.filter(x => inS(x.p));

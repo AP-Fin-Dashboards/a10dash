@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   if (location.host !== 'erp.vwautoplatz.co.kr') { alert('아마란스10(erp.vwautoplatz.co.kr) 화면에서 눌러 주세요.'); return; }
-  const VER = '20261207-143305'; // build.py가 빌드 시각을 넣는다
+  const VER = '20261207-143430'; // build.py가 빌드 시각을 넣는다
   if (window.__a10dash) {
     if (window.__a10dash.ver === VER) { window.__a10dash.show(); return; }
     if (window.__a10dash.destroy) window.__a10dash.destroy();
@@ -207,6 +207,20 @@
   .ok{opacity:.45}
   a.go{color:${P};font-weight:600;font-size:12px;cursor:pointer;text-decoration:none;background:#f3f1fe;border-radius:7px;padding:1px 7px}
   a.go:hover{background:#e0dbfc}
+  /* 칸 구분 강화(2026-12-07): 바탕을 한 톤 어둡게, 칸은 흰색 + 테두리 + 그림자 */
+  .box{background:#e9e6f4}
+  .card,.pnl,.hero .qs{background:#fff;border:1px solid #d9d3ef;box-shadow:0 2px 6px rgba(60,40,140,.08)}
+  .card{border-width:1px}.card.on{border:2px solid ${P};box-shadow:0 3px 10px rgba(124,108,246,.25)}
+  .card:hover,.pnl .more:hover{filter:brightness(.98)}
+  .pnl h3{padding-bottom:8px;margin-bottom:4px;border-bottom:2px solid #ece8fb;color:#352f5c}
+  .pnl .row{border-top:1px solid #efecf8}
+  .qs .t{color:#352f5c}
+  table{border:1px solid #ddd8f1}
+  th{background:#e5e0fa;color:#4a4570}
+  td{border-top:1px solid #edeaf6}
+  tr.tot td{background:#f1eefc}
+  .bar input,.qs input{border-color:#cfc8ee}
+  .drawer{background:#fbfaff}
   </style>
   <div class="bg"></div><div class="box" id="box"></div>`;
   const box = root.getElementById('box');

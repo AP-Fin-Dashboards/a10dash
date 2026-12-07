@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   if (location.host !== 'erp.vwautoplatz.co.kr') { alert('아마란스10(erp.vwautoplatz.co.kr) 화면에서 눌러 주세요.'); return; }
-  const VER = '20261207-143430'; // build.py가 빌드 시각을 넣는다
+  const VER = '20261207-144625'; // build.py가 빌드 시각을 넣는다
   if (window.__a10dash) {
     if (window.__a10dash.ver === VER) { window.__a10dash.show(); return; }
     if (window.__a10dash.destroy) window.__a10dash.destroy();
@@ -9,7 +9,7 @@
     delete window.__a10dash;
   }
 
-  const CFG = { coCd: '3010', divCds: '1000|', pageSize: 1000 };
+  const CFG = { coCd: '3010', coNm: '아우토플라츠', divCds: '1000|', pageSize: 1000 };
   const cookie = (n) => { const m = document.cookie.split(';').map(c => c.trim()).find(c => c.startsWith(n + '=')); return m ? decodeURIComponent(m.slice(n.length + 1)) : ''; };
   async function sign(token, key, tid, ts, path) {
     const enc = new TextEncoder();
@@ -207,6 +207,7 @@
   .ok{opacity:.45}
   a.go{color:${P};font-weight:600;font-size:12px;cursor:pointer;text-decoration:none;background:#f3f1fe;border-radius:7px;padding:1px 7px}
   a.go:hover{background:#e0dbfc}
+  h1 .co{display:inline-block;vertical-align:middle;margin-left:4px;font-size:12.5px;font-weight:700;color:#4b3fc4;background:#ece9fd;border:1px solid #d3ccf6;border-radius:999px;padding:2px 10px}
   /* 칸 구분 강화(2026-12-07): 바탕을 한 톤 어둡게, 칸은 흰색 + 테두리 + 그림자 */
   .box{background:#e9e6f4}
   .card,.pnl,.hero .qs{background:#fff;border:1px solid #d9d3ef;box-shadow:0 2px 6px rgba(60,40,140,.08)}
@@ -446,7 +447,7 @@
       const o = (v, t) => `<option value="${esc(v)}" ${st.pf === v ? 'selected' : ''}>${esc(t)}</option>`;
       pfSel = `<select id="pf" class="${st.pf ? 'on' : ''}">${o('', '전체 프로젝트')}${G.map(g => `<optgroup label="${g}">${o('g:' + g, `${g} 전체`)}${ps.filter(x => x.g === g).sort((a, b) => (a.p || 'zz').localeCompare(b.p || 'zz')).map(x => o('p:' + x.p, `${x.pn}${x.p ? ' ' + x.p : ''}`)).join('')}</optgroup>`).join('')}</select>`;
     }
-    return `<header><h1><b>아마란스</b> 현황판</h1><div class="nav"><button data-pg="home" class="${st.page === 'home' ? 'on' : ''}">🏠 홈</button><button data-pg="jp" class="${st.page === 'jp' ? 'on' : ''}">📋 전표현황판</button></div><select id="mon">${opts}</select>${pfSel}<span class="sub">${sub}</span><span class="sp"></span>
+    return `<header><h1><b>아마란스</b> 현황판 <span class="co">${CFG.coNm}</span></h1><div class="nav"><button data-pg="home" class="${st.page === 'home' ? 'on' : ''}">🏠 홈</button><button data-pg="jp" class="${st.page === 'jp' ? 'on' : ''}">📋 전표현황판</button></div><select id="mon">${opts}</select>${pfSel}<span class="sub">${sub}</span><span class="sp"></span>
       <button id="re" ${st.loading ? 'disabled' : ''}>새로고침</button><button id="reall" title="저장된 지난 달 요약까지 다시 받아요" ${st.loading ? 'disabled' : ''}>전체 다시 받기</button><button class="x" id="cl" title="닫기 (Esc)">✕</button></header>`;
   }
   const atTxt = d => { const t = d.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }); return d.toDateString() === new Date().toDateString() ? t : `${d.getMonth() + 1}/${d.getDate()} ${t}`; };

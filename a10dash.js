@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   if (location.host !== 'erp.vwautoplatz.co.kr') { alert('아마란스10(erp.vwautoplatz.co.kr) 화면에서 눌러 주세요.'); return; }
-  const VER = '20261207-141921'; // build.py가 빌드 시각을 넣는다
+  const VER = '20261207-142221'; // build.py가 빌드 시각을 넣는다
   if (window.__a10dash) {
     if (window.__a10dash.ver === VER) { window.__a10dash.show(); return; }
     if (window.__a10dash.destroy) window.__a10dash.destroy();
@@ -266,7 +266,7 @@
       bindHead();
     };
     try {
-      if (force) await idb.clear();
+      if (force) { await idb.clear(); ytd = null; }
       const from = `${T.key}01`, to = isCur ? TODAY : `${T.key}${pad(T.days)}`;
       prog(`${T.label} 전표 받는 중…`, 0.05);
       const rows = await journal(from, to, n => prog(`${T.label} 전표 받는 중… ${won(n)}줄`, 0.05 + Math.min(0.5, n / 60000)));
@@ -617,6 +617,7 @@
 
   const FAV = [['2590001', '선수금(차량대)'], ['1200001', '미수금(일반)'], ['1080000', '외상매출금'], ['2510000', '외상매입금'], ['2530000', '미지급금']];
   function vHome() {
+    if (!ytd || ytd.key !== data.T.key) ytdFill();
     const d = data, sv = st.pf; st.pf = '';
     try {
       const miss = d.fixed.filter(f => f.state === 'miss'), chg = d.fixed.filter(f => f.state === 'chg');
@@ -658,7 +659,7 @@
         <div class="pnl w2"><h3>📌 고정비현황 ${more('fixed')}</h3>${fxRows}</div>
         <div class="pnl"><h3>⚠️ 확인할 이상 전표 ${more('iss')}</h3>${isRows}</div>
         <div class="pnl"><h3>📈 전월보다 크게 변한 계정 ${more('cmp')}</h3>${cmRows}</div>
-        <div class="pnl w2"><h3>📊 월별 총 손익 <span class="mini">회사 전체</span> ${more('pl')}</h3>${monthPl()}</div>
+        <div class="pnl w2"><h3>📊 월별 총 손익 <span class="mini">회사 전체</span> ${more('pl')}</h3><div id="mpl">${monthPl()}</div></div>
         <div class="pnl"><h3>🏢 영업 지점 경상이익 ${more('pl')}</h3>${brRows('영업')}</div>
         <div class="pnl"><h3>🔧 AS 지점 경상이익 ${more('pl')}</h3>${brRows('정비')}</div>
       </div>
@@ -666,11 +667,30 @@
     } finally { st.pf = sv; }
   }
 
+  const plTot = o => { const r = { rev: 0, cogs: 0, sga: 0, non: 0 }; for (const x of Object.values(o.pjt || {})) for (const k in r) r[k] += sumTo(x[k], 31); return r; };
+  const plFin = m => { m.gp = m.rev - m.cogs; m.ord = m.gp - m.sga + m.non; return m; };
+  let ytd = null; // { key, m: {YYYYMM: 합계}, need, busy, err }
+  async function ytdFill() {
+    const d = data, T = d.T, key = T.key, need = Math.max(0, T.m - 4);
+    ytd = { key, m: {}, need, busy: need > 0 };
+    const upd = () => { const el = root.getElementById('mpl'); if (el && data && data.T.key === key) el.innerHTML = monthPl(); };
+    try {
+      for (let mm = 1; mm <= need; mm++) {
+        const M = mon(T.y, mm);
+        let c = await idb.get('pl:' + M.key);
+        if (!cacheOk(M, c)) { const rows = await journal(`${M.key}01`, `${M.key}${pad(M.days)}`); c = { v: AGG_V, fetched: TODAY, rows: rows.length, ...plTot(aggregate(rows)) }; await idb.set('pl:' + M.key, c); }
+        if (!ytd || ytd.key !== key) return;
+        ytd.m[M.key] = c; upd();
+      }
+    } catch (e) { if (ytd && ytd.key === key) ytd.err = String(e.message || e); }
+    if (ytd && ytd.key === key) { ytd.busy = false; upd(); }
+  }
   function monthPl() {
     const d = data;
-    const tot = o => { const r = { rev: 0, cogs: 0, sga: 0, non: 0 }; for (const x of Object.values(o.pjt || {})) for (const k in r) r[k] += sumTo(x[k], 31); return r; };
-    const ms = [...[2, 1, 0].map(i => ({ M: d.H[i], ...tot(d.aggH[i]) })), { M: d.T, ...tot(d.agg), part: d.isCur }];
-    ms.forEach(m => { m.gp = m.rev - m.cogs; m.ord = m.gp - m.sga + m.non; });
+    const ms = [...[2, 1, 0].map(i => plFin({ M: d.H[i], ...plTot(d.aggH[i]) })), plFin({ M: d.T, ...plTot(d.agg), part: d.isCur })];
+    const yk = ytd && ytd.key === d.T.key ? ytd : null, got = yk ? Object.keys(yk.m).length : 0, need = Math.max(0, d.T.m - 4), full = got >= need;
+    const Y = plFin({ rev: 0, cogs: 0, sga: 0, non: 0 });
+    if (full) { for (const o of [...Object.values(yk ? yk.m : {}), ...ms]) for (const k of ['rev', 'cogs', 'sga', 'non']) Y[k] += o[k]; plFin(Y); }
     const W = 640, Hh = 130, top = 20, bot = 20, mx = Math.max(1, ...ms.map(m => Math.abs(m.ord))), hasNeg = ms.some(m => m.ord < 0), hasPos = ms.some(m => m.ord > 0);
     const zero = hasNeg && hasPos ? top + (Hh - top - bot) / 2 : hasNeg ? top : Hh - bot, span = hasNeg && hasPos ? (Hh - top - bot) / 2 : Hh - top - bot;
     const bw = 56, gap = W / ms.length;
@@ -679,10 +699,13 @@
       return `<rect x="${x}" y="${y}" width="${bw}" height="${Math.max(h, 1)}" rx="6" fill="${m.ord < 0 ? '#ef8fa8' : P}" opacity="${m.part ? .55 : 1}"/>
         <text x="${x + bw / 2}" y="${ly}" font-size="11" text-anchor="middle" fill="#5d5a78">${(m.ord / 1e6).toFixed(0)}백만</text>`; }).join('');
     const svg = `<svg viewBox="0 0 ${W} ${Hh}" width="100%" style="display:block;max-height:190px"><line x1="0" x2="${W}" y1="${zero}" y2="${zero}" stroke="#e3e0f3"/>${bars}</svg>`;
-    const r = (t, k, b) => `<tr${b ? ' class="tot"' : ''}><td>${t}</td>${ms.map(m => `<td class="n">${b ? col(m[k]) : won(m[k])}</td>`).join('')}</tr>`;
-    return `${svg}<table style="margin-top:6px"><tr><th></th>${ms.map(m => `<th class="n">${m.M.m}월${m.part ? ` <span class="mini">1~${d.D}일</span>` : ''}</th>`).join('')}</tr>
+    const yc = k => full ? (k === 'ord' ? `<b>${col(Y[k])}</b>` : won(Y[k])) : `<span class="dim">${yk && yk.err ? '실패' : '…'}</span>`;
+    const r = (t, k, b) => `<tr${b ? ' class="tot"' : ''}><td>${t}</td>${ms.map(m => `<td class="n">${b ? col(m[k]) : won(m[k])}</td>`).join('')}<td class="n" style="background:#f6f4ff">${yc(k)}</td></tr>`;
+    const yh = `${d.T.y}년 누계 <span class="mini">1~${d.T.m}월${d.isCur ? ` ${d.D}일` : ''}</span>`;
+    const ynote = full ? '' : yk && yk.err ? ` · <span class="neg">누계 계산 실패: ${esc(yk.err)}</span>` : ` · 누계용 1~${need}월 손익을 받는 중 (${got}/${need}개월, 처음 한 번만 받고 이 PC에 저장해요)`;
+    return `${svg}<table style="margin-top:6px"><tr><th></th>${ms.map(m => `<th class="n">${m.M.m}월${m.part ? ` <span class="mini">1~${d.D}일</span>` : ''}</th>`).join('')}<th class="n" style="background:#e9e5ff">${yh}</th></tr>
       ${r('매출', 'rev')}${r('매출원가', 'cogs')}${r('매출총이익', 'gp')}${r('판관비', 'sga')}${r('영업외(순)', 'non')}${r('경상이익', 'ord', 1)}</table>
-      <div class="mini" style="margin-top:4px">막대 = 경상이익${d.isCur ? ' · 이번 달은 아직 진행 중이라 흐리게 표시 (매출원가는 보통 월말에 들어와요)' : ''}</div>`;
+      <div class="mini" style="margin-top:4px">막대 = 경상이익${d.isCur ? ' · 이번 달은 아직 진행 중이라 흐리게 표시 (매출원가는 보통 월말에 들어와요)' : ''}${ynote}</div>`;
   }
   function searchRows(q) {
     const ws = q.toLowerCase().split(/\s+/).filter(Boolean), num = /^[\d,]+$/.test(q.trim()) ? Number(q.replace(/,/g, '')) : null;

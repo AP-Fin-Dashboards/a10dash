@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   if (location.host !== 'erp.vwautoplatz.co.kr') { alert('아마란스10(erp.vwautoplatz.co.kr) 화면에서 눌러 주세요.'); return; }
-  const VER = '20261207-134935'; // build.py가 빌드 시각을 넣는다
+  const VER = '20261207-135344'; // build.py가 빌드 시각을 넣는다
   if (window.__a10dash) {
     if (window.__a10dash.ver === VER) { window.__a10dash.show(); return; }
     if (window.__a10dash.destroy) window.__a10dash.destroy();
@@ -168,7 +168,7 @@
   select,input{border:1px solid #dcd8f3;border-radius:10px;padding:6px 10px;background:#fff}
   select.on{border-color:${P};background:#ece9fd;color:#4b3fc4;font-weight:600}
   button{border:0;border-radius:10px;padding:7px 12px;background:#ece9fd;color:#4b3fc4;cursor:pointer}
-  button:hover{background:#e0dbfc} button.pri{background:${P};color:#fff} button.x{background:transparent;font-size:18px;color:#77748f} .empty{padding:40px;text-align:center;color:#77748f}
+  button:hover{background:#e0dbfc} button.pri{background:${P};color:#fff} button.x{background:transparent;font-size:18px;color:#77748f} .empty{padding:40px;text-align:center;color:#77748f} th.srt{cursor:pointer;user-select:none} th.srt:hover{color:${P}}
   button:disabled{opacity:.45;cursor:default}
   .cards{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;padding:6px 22px 12px}
   .card{background:#fff;border-radius:14px;padding:12px 16px;cursor:pointer;border:2px solid transparent}
@@ -635,11 +635,14 @@
     if (!tl) { st.csv = [[]]; return note + bar + `<div class="empty">계정과목을 넣고 [조회]를 누르세요.</div>`; }
     if (tl.loading) { st.csv = [[]]; return note + bar + `<div class="empty">${esc(tl.ac)} 거래처원장을 불러오는 중…</div>`; }
     if (tl.err) { st.csv = [[]]; return note + bar + `<div class="empty"><span class="tag red">조회 실패</span> ${esc(tl.err)}</div>`; }
-    const list = tl.rows.filter(x => match(x.t, x.tn, x.reg)).sort((a, b) => Math.abs(b.rest) - Math.abs(a.rest));
+    const so = st.tlSort; // { k, dir: 1 오름 / -1 내림 }. 없으면 잔액 크기순
+    const cmpK = (a, b) => typeof a[so.k] === 'number' ? a[so.k] - b[so.k] : String(a[so.k]).localeCompare(String(b[so.k]), 'ko', { numeric: true });
+    const list = tl.rows.filter(x => match(x.t, x.tn, x.reg)).sort(so ? (a, b) => so.dir * cmpK(a, b) : (a, b) => Math.abs(b.rest) - Math.abs(a.rest));
+    const th = (k, t, n) => `<th class="${n ? 'n ' : ''}srt" data-srt="${k}" title="눌러서 정렬">${t}${so && so.k === k ? (so.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`;
     const tot = k => list.reduce((s, x) => s + x[k], 0);
     st.csv = [['계정코드', '계정', '거래처코드', '거래처', '사업자번호', '전월이월', '증가', '감소', '잔액'], ...list.map(x => [tl.A.ac, tl.A.an, x.t, x.tn, x.reg, x.prev, x.inc, x.dec, x.rest])];
     return note + bar + `<div class="mini" style="margin:-4px 0 8px">${esc(tl.A.an)} (${esc(tl.A.ac)}) · ${tl.A.fg === '2' ? '대변' : '차변'} 계정 · 증가/감소는 잔액이 늘고 준 금액 · 거래처 ${won(list.length)}곳</div>
-      <table><tr><th>거래처코드</th><th>거래처</th><th>사업자번호</th><th class="n">전월이월</th><th class="n">증가</th><th class="n">감소</th><th class="n">잔액</th></tr>
+      <table><tr>${th('t', '거래처코드')}${th('tn', '거래처')}${th('reg', '사업자번호')}${th('prev', '전월이월', 1)}${th('inc', '증가', 1)}${th('dec', '감소', 1)}${th('rest', '잔액', 1)}</tr>
       ${list.slice(0, 1000).map(x => `<tr class="click" data-tl="${esc(x.t)}"><td class="mini">${esc(x.t)}</td><td>${esc(x.tn)}</td><td class="mini">${esc(x.reg)}</td><td class="n">${won(x.prev)}</td><td class="n">${won(x.inc)}</td><td class="n">${won(x.dec)}</td><td class="n"><b>${won(x.rest)}</b></td></tr>`).join('') || '<tr><td colspan="7" class="dim">잔액이 있는 거래처가 없어요</td></tr>'}
       ${list.length > 1000 ? `<tr><td colspan="7" class="dim">… 외 ${won(list.length - 1000)}곳 (검색으로 좁혀 보세요. CSV에는 전부 들어가요)</td></tr>` : ''}
       <tr class="tot"><td colspan="3">합계</td><td class="n">${won(tot('prev'))}</td><td class="n">${won(tot('inc'))}</td><td class="n">${won(tot('dec'))}</td><td class="n">${won(tot('rest'))}</td></tr></table>`;
@@ -655,6 +658,11 @@
     q.onkeydown = e => { if (e.key === 'Enter') { e.stopPropagation(); run(); } };
     root.getElementById('tlgo').onclick = run;
     root.querySelectorAll('[data-tl]').forEach(r => r.onclick = () => drawTl(r.dataset.tl));
+    root.querySelectorAll('[data-srt]').forEach(h => h.onclick = () => {
+      const k = h.dataset.srt, so = st.tlSort;
+      st.tlSort = !so || so.k !== k ? { k, dir: 1 } : so.dir > 0 ? { k, dir: -1 } : null;
+      st.keep = true; render();
+    });
   }
   async function drawTl(t) {
     const d = data, A = tl.A, x = tl.rows.find(y => y.t === t) || { tn: t, rest: 0 };

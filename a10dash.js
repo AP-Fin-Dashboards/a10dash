@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   if (location.host !== 'erp.vwautoplatz.co.kr') { alert('아마란스10(erp.vwautoplatz.co.kr) 화면에서 눌러 주세요.'); return; }
-  const VER = '20261207-140259'; // build.py가 빌드 시각을 넣는다
+  const VER = '20261207-140952'; // build.py가 빌드 시각을 넣는다
   if (window.__a10dash) {
     if (window.__a10dash.ver === VER) { window.__a10dash.show(); return; }
     if (window.__a10dash.destroy) window.__a10dash.destroy();
@@ -171,14 +171,14 @@
   button:hover{background:#e0dbfc} button.pri{background:${P};color:#fff} button.x{background:transparent;font-size:18px;color:#77748f} .empty{padding:40px;text-align:center;color:#77748f} th.srt{cursor:pointer;user-select:none} th.srt:hover{color:${P}}
   button:disabled{opacity:.45;cursor:default}
   .nav{display:flex;gap:3px;background:#ece9fd;border-radius:12px;padding:3px}.nav button{background:transparent;padding:6px 14px;color:#6b64a8}.nav button.on{background:#fff;color:#4b3fc4;font-weight:700;box-shadow:0 1px 4px rgba(80,60,180,.15)}
-  .hero{display:flex;gap:14px;margin:6px 0 14px;flex-wrap:wrap}.hero .hl{flex:1;min-width:360px;background:linear-gradient(135deg,#7c6cf6,#a99cff);color:#fff;border-radius:16px;padding:18px 22px}
-  .hero .hl .big{font-size:20px;font-weight:700;margin:6px 0 4px}.hero .hl .mini{color:#ebe8ff}.hero .qs{width:460px;background:#fff;border-radius:16px;padding:14px 18px}
+  .hero{display:grid;grid-template-columns:1fr 1fr 440px;gap:12px;margin:6px 0 14px}.hero .hl{min-width:0;background:linear-gradient(135deg,#7c6cf6,#a99cff);color:#fff;border-radius:16px;padding:18px 22px}
+  .hero .hl .big{font-size:20px;font-weight:700;margin:6px 0 4px}.hero .hl .mini{color:#ebe8ff}.hero .qs{background:#fff;border-radius:16px;padding:14px 18px;min-width:0}
   .qs .t{font-weight:700;margin-bottom:8px}.qs .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.qs .chips button{padding:4px 10px;font-size:12px;border-radius:999px}
   .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
-  .panels{display:grid;grid-template-columns:1fr 1fr;gap:12px}.pnl{background:#fff;border-radius:14px;padding:12px 16px}
+  .panels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.pnl.w2{grid-column:span 2}.pnl{background:#fff;border-radius:14px;padding:12px 16px}
   .pnl h3{font-size:14px;margin:0 0 6px;display:flex;align-items:center;gap:8px}.pnl .more{margin-left:auto;color:${P};font-size:12px;cursor:pointer;font-weight:600}
   .pnl .row{display:flex;gap:10px;padding:7px 4px;border-top:1px solid #f1eff8;cursor:pointer;align-items:center}.pnl .row:hover{background:#faf9ff}.pnl .row .f{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .bar2{height:8px;border-radius:5px;background:#e9e6fb;flex:0 0 120px;position:relative}.bar2 i{position:absolute;top:0;bottom:0;border-radius:5px}
+  .bar2{height:8px;border-radius:5px;background:#e9e6fb;flex:0 0 64px;position:relative}.bar2 i{position:absolute;top:0;bottom:0;border-radius:5px}
   .cards{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;padding:6px 22px 12px}
   .card{background:#fff;border-radius:14px;padding:12px 16px;cursor:pointer;border:2px solid transparent}
   .card.on{border-color:${P}} .card .t{color:#77748f;font-size:12px} .card .v{font-size:24px;font-weight:700;margin-top:4px} .card .s{color:#9a97b0;font-size:11.5px;margin-top:2px}
@@ -629,18 +629,21 @@
       const T = (tab, t, v, cl, s) => `<div class="card" data-jt="${tab}"><div class="t">${t}</div><div class="v ${cl}">${v}</div><div class="s">${s}</div></div>`;
       const more = tab => `<span class="more" data-jt="${tab}">전체 보기 →</span>`;
       const none = t => `<div class="row" style="cursor:default"><span class="dim">${t}</span></div>`;
-      const fxRows = [...miss, ...chg].slice(0, 6).map(f => `<div class="row" data-jt="fixed"><span class="tag ${f.state === 'miss' ? 'red' : 'amb'}">${f.state === 'miss' ? '빠짐' : '금액 변동'}</span>
+      const fxRows = [...miss, ...chg].slice(0, 6).map(f => `<div class="row" data-jt="fixed"><span class="tag ${f.state === 'miss' ? 'red' : 'amb'}">${f.state === 'miss' ? '전표없음' : '금액 변동'}</span>
         <span class="f">${esc(f.last.pn || '(없음)')} · ${esc(f.last.an)} · ${esc(f.last.tn)}</span><span class="n">${f.state === 'miss' ? `${won(f.arr[0].amt)} <span class="mini">보통 ${f.exp}일</span>` : sgn(f.diff)}</span></div>`).join('') || none('빠진 고정비가 없어요 👍');
       const isRows = iss.slice(0, 6).map(i => { const x = i.ls[0]; return `<div class="row" data-jt="iss"><span class="tag ${i.lv === 'red' ? 'red' : 'amb'}">${esc(i.kind)}</span>
         <span class="f">${x.dt.slice(4, 6)}/${x.dt.slice(6)} · ${esc(x.an)} · ${esc(x.tn)}</span><span class="n">${won(x.m)}</span></div>`; }).join('') || none('확인할 이상 전표가 없어요 👍');
       const cmRows = big.slice(0, 6).map(c => `<div class="row" data-ja="${esc(c.a)}"><span class="f">${esc(c.an)} <span class="mini">${esc(c.a)}</span></span><span class="n">${sgn(c.diff)} <span class="mini">${pctTxt(pct(c.cv, c.pv))}</span></span></div>`).join('') || none('크게 변한 손익 계정이 없어요');
-      const sales = d.pl.filter(x => x.grp === '영업'), mx = Math.max(1, ...sales.map(x => Math.abs(x.ord)));
-      const plRows = sales.map(x => `<div class="row" data-jp="${esc(x.p)}"><span class="f">${esc(x.pn)}</span>
-        <span class="bar2"><i style="left:0;width:${(Math.abs(x.ord) / mx * 100).toFixed(1)}%;background:${x.ord < 0 ? '#ef8fa8' : P}"></i></span><span class="n" style="width:120px;text-align:right">${col(x.ord)}</span></div>`).join('') || none('영업 지점 손익이 없어요');
+      const brRows = grp => { const ls = d.pl.filter(x => x.grp === grp), mx = Math.max(1, ...ls.map(x => Math.abs(x.ord)));
+        return ls.map(x => `<div class="row" data-jp="${esc(x.p)}"><span class="f">${esc(x.pn)}</span>
+          <span class="bar2"><i style="left:0;width:${(Math.abs(x.ord) / mx * 100).toFixed(1)}%;background:${x.ord < 0 ? '#ef8fa8' : P}"></i></span><span class="n" style="width:104px;text-align:right">${col(x.ord)}</span></div>`).join('') || none(`${grp} 지점 손익이 없어요`); };
       const g = k => d.pl.filter(x => x.grp === k).reduce((s, x) => s + x.ord, 0);
       return `<div class="hero"><div class="hl"><div>안녕하세요 👋 ${esc(day)}</div>
           <div class="big">${per} 기준, 확인할 것이 ${n}건 있어요</div>
           <div class="mini">빠진 고정비 ${miss.length} · 이상 전표 ${iss.length} · 크게 변한 계정 ${big.length} &nbsp;|&nbsp; ${atTxt(d.at)} 조회 · ${AUTO_TXT} 자동 갱신 · ${d.verify.ok ? '서버 합계와 일치' : '⚠ 서버 합계와 다름'}</div></div>
+        <div class="qs"><div class="t">🧾 전표 검색 <span class="mini">${d.T.m}월${d.isCur ? ` 1~${d.D}일` : ''} 전표 ${won(d.rows.length)}줄에서</span></div>
+          <div style="display:flex;gap:6px"><input id="jq" placeholder="적요·거래처·고객명·차대번호·금액·승인번호" style="flex:1"><button id="jgo" class="pri">검색</button></div>
+          <div class="mini" id="jmsg" style="margin-top:4px">띄어 쓰면 모두 들어간 줄만 찾아요 (예: 송파 탁송)</div></div>
         <div class="qs"><div class="t">🔎 거래처원장 바로 찾기</div>
           <div style="display:flex;gap:6px"><input id="hq" list="hacs" placeholder="계정과목 코드나 이름 (예: 선수금, 1200001)" style="flex:1"><datalist id="hacs">${acctList().map(([a, nm]) => `<option value="${esc(a)} ${esc(nm)}">`).join('')}</datalist><button id="hgo" class="pri">조회</button></div>
           <div class="mini" id="hmsg" style="margin-top:4px"></div>
@@ -652,13 +655,38 @@
         ${T('pl', '경상이익 (회사 전체)', won(ord), ord < 0 ? 'warn' : ord > 0 ? 'ok' : '', `영업 ${won(g('영업'))} · 정비 ${won(g('정비'))} · 전월 ${won(pord)}`)}
       </div>
       <div class="panels">
-        <div class="pnl"><h3>📌 빠진·바뀐 고정비 ${more('fixed')}</h3>${fxRows}</div>
+        <div class="pnl w2"><h3>📌 고정비현황 ${more('fixed')}</h3>${fxRows}</div>
         <div class="pnl"><h3>⚠️ 확인할 이상 전표 ${more('iss')}</h3>${isRows}</div>
         <div class="pnl"><h3>📈 전월보다 크게 변한 계정 ${more('cmp')}</h3>${cmRows}</div>
-        <div class="pnl"><h3>🏢 영업 지점 경상이익 <span class="mini">${per}</span> ${more('pl')}</h3>${plRows}</div>
+        <div class="pnl w2"><h3>📊 월별 총 손익 <span class="mini">회사 전체</span> ${more('pl')}</h3>${monthPl()}</div>
+        <div class="pnl"><h3>🏢 영업 지점 경상이익 ${more('pl')}</h3>${brRows('영업')}</div>
+        <div class="pnl"><h3>🔧 AS 지점 경상이익 ${more('pl')}</h3>${brRows('정비')}</div>
       </div>
       <div class="mini" style="margin-top:12px">홈은 지점 선택과 관계없이 회사 전체 기준이에요. 자세한 내용과 지점별 보기는 📋 전표현황판에서 볼 수 있어요.</div>`;
     } finally { st.pf = sv; }
+  }
+
+  function monthPl() {
+    const d = data;
+    const tot = o => { const r = { rev: 0, cogs: 0, sga: 0, non: 0 }; for (const x of Object.values(o.pjt || {})) for (const k in r) r[k] += sumTo(x[k], 31); return r; };
+    const ms = [...[2, 1, 0].map(i => ({ M: d.H[i], ...tot(d.aggH[i]) })), { M: d.T, ...tot(d.agg), part: d.isCur }];
+    ms.forEach(m => { m.gp = m.rev - m.cogs; m.ord = m.gp - m.sga + m.non; });
+    const W = 640, Hh = 130, top = 20, bot = 20, mx = Math.max(1, ...ms.map(m => Math.abs(m.ord))), hasNeg = ms.some(m => m.ord < 0), hasPos = ms.some(m => m.ord > 0);
+    const zero = hasNeg && hasPos ? top + (Hh - top - bot) / 2 : hasNeg ? top : Hh - bot, span = hasNeg && hasPos ? (Hh - top - bot) / 2 : Hh - top - bot;
+    const bw = 56, gap = W / ms.length;
+    const bars = ms.map((m, i) => { const h = Math.abs(m.ord) / mx * span, x = gap * i + gap / 2 - bw / 2, y = m.ord >= 0 ? zero - h : zero;
+      const ly = m.ord >= 0 ? y - 5 : y + h + 13;
+      return `<rect x="${x}" y="${y}" width="${bw}" height="${Math.max(h, 1)}" rx="6" fill="${m.ord < 0 ? '#ef8fa8' : P}" opacity="${m.part ? .55 : 1}"/>
+        <text x="${x + bw / 2}" y="${ly}" font-size="11" text-anchor="middle" fill="#5d5a78">${(m.ord / 1e6).toFixed(0)}백만</text>`; }).join('');
+    const svg = `<svg viewBox="0 0 ${W} ${Hh}" width="100%" style="display:block;max-height:190px"><line x1="0" x2="${W}" y1="${zero}" y2="${zero}" stroke="#e3e0f3"/>${bars}</svg>`;
+    const r = (t, k, b) => `<tr${b ? ' class="tot"' : ''}><td>${t}</td>${ms.map(m => `<td class="n">${b ? col(m[k]) : won(m[k])}</td>`).join('')}</tr>`;
+    return `${svg}<table style="margin-top:6px"><tr><th></th>${ms.map(m => `<th class="n">${m.M.m}월${m.part ? ` <span class="mini">1~${d.D}일</span>` : ''}</th>`).join('')}</tr>
+      ${r('매출', 'rev')}${r('매출원가', 'cogs')}${r('매출총이익', 'gp')}${r('판관비', 'sga')}${r('영업외(순)', 'non')}${r('경상이익', 'ord', 1)}</table>
+      <div class="mini" style="margin-top:4px">막대 = 경상이익${d.isCur ? ' · 이번 달은 아직 진행 중이라 흐리게 표시 (매출원가는 보통 월말에 들어와요)' : ''}</div>`;
+  }
+  function searchRows(q) {
+    const ws = q.toLowerCase().split(/\s+/).filter(Boolean), num = /^[\d,]+$/.test(q.trim()) ? Number(q.replace(/,/g, '')) : null;
+    return data.rows.filter(x => (num != null && x.m === num) || ws.every(w => `${x.r} ${x.tn} ${x.t} ${x.an} ${x.a} ${x.pn} ${x.n} ${x.k}`.toLowerCase().includes(w)));
   }
   function bindHome() {
     const runAc = ac => { st.pf = ''; store.pf = ''; store.tlAc = ac; tlRun(ac); goPage('jp', 'tl'); };
@@ -667,6 +695,12 @@
     root.getElementById('hgo').onclick = go1;
     q.onkeydown = e => { if (e.key === 'Enter') { e.stopPropagation(); go1(); } };
     root.querySelectorAll('[data-fav]').forEach(b => b.onclick = () => runAc(b.dataset.fav));
+    const jq = root.getElementById('jq');
+    const js = () => { const v = jq.value.trim(); if (!v) return; const ls = searchRows(v);
+      if (!ls.length) { root.getElementById('jmsg').textContent = `'${v}'이(가) 들어간 전표가 없어요`; return; }
+      drawRows(`전표 검색 '${v}' · ${data.T.m}월`, ls); };
+    root.getElementById('jgo').onclick = js;
+    jq.onkeydown = e => { if (e.key === 'Enter') { e.stopPropagation(); js(); } };
     root.querySelectorAll('[data-jt]').forEach(el => el.onclick = e => { e.stopPropagation(); st.pf = ''; store.pf = ''; goPage('jp', el.dataset.jt); });
     root.querySelectorAll('[data-ja]').forEach(el => el.onclick = () => { st.pf = ''; drawAcct(el.dataset.ja); });
     root.querySelectorAll('[data-jp]').forEach(el => el.onclick = () => drawPjt(el.dataset.jp));
